@@ -135,6 +135,20 @@ struct handoff_lun_t
     bool scsi_active;
     bool scsi_seen;
     uint32_t last_scsi_ms;
+
+    // Counts the SCSI host's operations on this drive: runs of commands
+    // with pauses shorter than HANDOFF_TAKE_QUIET_MS between them.
+    uint32_t scsi_operation;
+
+    // Data moved by the SCSI host's read commands [0] and write commands [1]
+    // and the time those commands took, summed over the most recent
+    // operation that had such commands. Reported by "@status".
+    struct
+    {
+        uint64_t bytes;
+        uint64_t us;
+        uint32_t operation;
+    } scsi_rate[2];
 };
 
 static bool g_handoff_active;
@@ -159,6 +173,18 @@ static struct
 } g_wb;
 
 static uint8_t g_wb_buf[HANDOFF_WB_SECTORS * HANDOFF_SECTOR_SIZE] __attribute__((aligned(4)));
+
+// The read or write command of the SCSI host that is being timed. There is
+// one at most, as the bus carries one command at a time. Only used by the
+// main program.
+static struct
+{
+    bool active;
+    bool write;
+    uint8_t lun;
+    uint32_t bytes;
+    uint32_t start_us;
+} g_scsi_transfer;
 
 // Serial command line being received
 static char g_handoff_line[32];
@@ -551,20 +577,76 @@ void usbHandoffInit()
            " LUN(s). Serial commands: @status, @take [id], @give [id]");
 }
 
-void usbHandoffScsiCommand(int scsi_id)
+void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write)
 {
+    g_scsi_transfer.active = false;
     if (!g_handoff_active) return;
 
     handoff_lun_t *lun = find_lun(scsi_id);
     if (lun)
     {
+        g_scsi_transfer.lun = (uint8_t)(lun - g_handoff_luns);
+        g_scsi_transfer.write = write;
+        g_scsi_transfer.bytes = bytes;
+        g_scsi_transfer.start_us = micros();
+        g_scsi_transfer.active = true;
+    }
+}
+
+// Close the timing of the SCSI host's read or write command once its data
+// phase is over. Only a command that ends well is counted.
+static void scsi_transfer_check()
+{
+    if (!g_scsi_transfer.active || scsiDev.phase == DATA_IN || scsiDev.phase == DATA_OUT)
+    {
+        return;
+    }
+    g_scsi_transfer.active = false;
+
+    if (scsiDev.phase != STATUS || scsiDev.status != GOOD)
+    {
+        return;
+    }
+
+    handoff_lun_t &lun = g_handoff_luns[g_scsi_transfer.lun];
+    auto &rate = lun.scsi_rate[g_scsi_transfer.write ? 1 : 0];
+    if (rate.operation != lun.scsi_operation)
+    {
+        // First such command of a new operation
+        rate.operation = lun.scsi_operation;
+        rate.bytes = 0;
+        rate.us = 0;
+    }
+    rate.bytes += g_scsi_transfer.bytes;
+    rate.us += (uint32_t)(micros() - g_scsi_transfer.start_us);
+}
+
+void usbHandoffScsiCommand(int scsi_id)
+{
+    if (!g_handoff_active) return;
+
+    handoff_lun_t *lun = find_lun(scsi_id);
+    if (lun && !lun->scsi_active)
+    {
+        // First pass of this command. After a pause it starts a new
+        // operation of the SCSI host.
+        if (!lun->scsi_seen || (uint32_t)(millis() - lun->last_scsi_ms) >= HANDOFF_TAKE_QUIET_MS)
+        {
+            lun->scsi_operation++;
+        }
         lun->scsi_active = true;
     }
+
+    scsi_transfer_check();
 }
 
 void usbHandoffPoll()
 {
     if (!g_handoff_active) return;
+
+    // The bus is free: a command that was being timed did not end with a
+    // status, so it is dropped.
+    scsi_transfer_check();
 
     bool usb_has_media = false;
 
@@ -708,15 +790,21 @@ static void serial_status()
             writable = img.file.isWritable();
         }
 
+        // Bytes per microsecond times 1000 is kB/s. 0 until measured.
+        int read_kbs = lun.scsi_rate[0].us ? (int)(lun.scsi_rate[0].bytes * 1000 / lun.scsi_rate[0].us) : 0;
+        int write_kbs = lun.scsi_rate[1].us ? (int)(lun.scsi_rate[1].bytes * 1000 / lun.scsi_rate[1].us) : 0;
+
         if (reason)
         {
-            logmsg("@LUN lun=", i, " id=", (int)lun.scsi_id, " owner=scsi unavailable=", reason);
+            logmsg("@LUN lun=", i, " id=", (int)lun.scsi_id, " owner=scsi unavailable=", reason,
+                   " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs);
         }
         else
         {
             logmsg("@LUN lun=", i, " id=", (int)lun.scsi_id,
                    " owner=", lun.usb_owns ? "usb" : "scsi",
-                   " sectors=", (int)count, " ro=", writable ? 0 : 1);
+                   " sectors=", (int)count, " ro=", writable ? 0 : 1,
+                   " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs);
         }
     }
     logmsg("@OK status luns=", (int)g_handoff_lun_count);

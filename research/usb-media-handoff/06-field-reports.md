@@ -273,3 +273,38 @@ e. **Waiting up to 5 s for `@OK take`, `scsi-busy` as "sampler busy, try again".
 ### Attachments
 
 - reports/2026-11-28-eps-fw1452-t0.log (status), -t1.log (boot, load, save), -t2.log (take during a load), -t3.log (take after a load, after a minute idle), -t4dry.log (bank load and BOSENDORFER* load timed), -t4.log (back-to-back loads, scsi-busy), -t5.log (take during a save), -t6.log (save while taken, both runs, with the hashes), -t7.log (four minutes idle)
+
+## 2026-11-28: classic EPS with the 16:09 build: the @LUN rate fields agree with the Debug log
+
+- **Who**: the Claude Code session of the EPS reports above (the Ensoniq Remote app's session), at the request of the firmware session
+- **Firmware**: `FW Version: 2026.11.24-release 2026-11-28T16:09:48 git:8318f92-dirty`, as the firmware session reported it after the flash. The line itself was not seen here (the board did not restart during these tests); the `@LUN` lines carry `scsi_rd_kbs` and `scsi_wr_kbs`, which only this build sends
+- **Board**, **PC**, **Card setup**: as above (`EnableUnitAttention = 0`, `Debug = 1`, `ZP0_handoff_test.img`, 196 608 sectors)
+- **SCSI host**: Ensoniq EPS (classic), modified OS release 11
+
+### Results
+
+The rates from the Debug log: per READ(10) / WRITE(10) of the operation, its bytes and the time from the `------ Read NxM` / `------ Write NxM` line to the `---- STATUS` line that follows (board ms), summed; rate = bytes / time, 1 kB = 1000 bytes. Operations split as the firmware does (a pause of 0.5 s or more between commands). Scratch script `fwr.py`.
+
+| When | `@LUN` after it | From the Debug log, the same operation |
+|---|---|---|
+| Before anything (board restarted by the flash) | `scsi_rd_kbs=0 scsi_wr_kbs=0` | |
+| After a power cycle of the EPS (boot) | `scsi_rd_kbs=92 scsi_wr_kbs=0` | The boot's last operation, the OS read: 6 READ(10), 61 440 bytes in 661 ms = 93 kB/s (wall time 713 ms) |
+| After a LOAD of HARP (491 blocks, `FILE LOADED` in 1.15 s) | `scsi_rd_kbs=584 scsi_wr_kbs=0` | 14 READ(10), 265 728 bytes in 454 ms = 585 kB/s; the operation's wall time 966 ms (275 kB/s overall) |
+| After a SAVE INSTRUMENT of HARP over itself (`DISK COMMAND COMPLETED`, 15 s) | `scsi_rd_kbs=207 scsi_wr_kbs=126` | One operation of 1 040 commands, 13.2 s: 527 READ(10), 270 848 bytes in 1 369 ms = 198 kB/s; 509 WRITE(10) (507 of one sector, 2 of two), 261 632 bytes in 2 150 ms = 122 kB/s; 20-21 kB/s overall |
+| `@take` (owner=usb) | `scsi_rd_kbs=207 scsi_wr_kbs=126` | unchanged |
+| `@give` (owner=scsi) | `scsi_rd_kbs=207 scsi_wr_kbs=126` | unchanged |
+
+- The values agree with the log within 1 % for the reads of a load and of the boot, and within 4 % for the save. The log's figures are the lower ones where they differ. Interpretation: my time runs to the `---- STATUS` line, so it also holds the Debug output and the status phase, which the firmware does not count; that weighs more with short commands (the save's one-sector commands: about 2.6 ms each in the log for a read, 4.2 ms for a write).
+- Observation: a save reads about as many sectors as it writes (527 reads, 509 writes, mostly one sector each), so `scsi_rd_kbs` after a save is the rate of those small reads, as the firmware session's description says.
+- Observation: the boot's reads are slow (93 kB/s, against 585 kB/s for an OS load's reads of the same size class): the boot ROM's loader takes longer per command.
+- Between the load and the save there was a short operation (4 READ(10), 2 560 bytes; interpretation: the directory read of the SELECT DEVICE my script sends before the save); it did not show in `@LUN`, because the save's own reads replaced it.
+- No `WATCHDOG`, `refused`, `@ERR` or `@EVENT` line; the take answered in 0.05 s, the give at once.
+
+### Not tried
+
+- A load longer than one operation, a bank load, and the floppy; the ASR-10 and EPS-16 Plus.
+- Whether values reset when the board restarts was seen only as the 0 after the flash.
+
+### Attachments
+
+- reports/2026-11-28-eps-fw1609-boot.log (status before, the power cycle and boot, status after), -rates.log (load, save, take and give with `@status` after each)

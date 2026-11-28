@@ -75,11 +75,12 @@ tell the user what is missing.
 
 - Firmware: the build in [firmware/](firmware/README.md) or newer from the
   branch. At start-up it logs
-  `FW Version: 2026.11.24-release 2026-11-28T14:52:00 git:b785dc2-dirty`.
-  The build before it (`2026-11-28T02:12:46 git:48fce31-dirty`, used for
-  the EPS tests) is also usable; it lacks the wait in `@take`. Builds older
-  than that do not stop the SCSI host from reading and writing during a
-  handoff and must not be used with a host.
+  `FW Version: 2026.11.24-release 2026-11-28T16:09:48 git:8318f92-dirty`.
+  Two earlier builds are also usable: `2026-11-28T14:52:00`, which lacks
+  the rate fields in `@status`, and `2026-11-28T02:12:46`, which also lacks
+  the wait in `@take`. Builds older than that do not stop the SCSI host
+  from reading and writing during a handoff and must not be used with a
+  host.
 - `zuluscsi.ini` on the SD card:
 
   ```ini

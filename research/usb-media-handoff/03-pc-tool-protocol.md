@@ -95,6 +95,42 @@ exactly one participating drive.
 - `ro=1` means the image is read-only; writes over USB will fail.
 - `unavailable=<reason>` means `@take` would fail for that reason.
 
+Read the line as `key=value` pairs and ignore keys you do not know. The
+firmware built `2026-11-28T16:09:48` and later adds two at the end of every
+`@LUN` line:
+
+```
+@LUN lun=0 id=0 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=584 scsi_wr_kbs=0
+```
+
+- `scsi_rd_kbs`, `scsi_wr_kbs`: the measured rate, in kB/s (1 kB = 1000
+  bytes), of the SCSI host's read and write commands to that drive.
+  - Each command counts with its bytes and with the time from the start of
+    its handling on the board to the end of its data phase. SD card access
+    is inside that time; the time between commands is not.
+  - The figure is the sum over the host's most recent operation that had
+    such commands. An operation is a run of commands to the drive with
+    pauses under 0.5 s between them. After a load, `scsi_rd_kbs` is the rate
+    of that load.
+  - 0 means nothing has been measured since the board started. A take or
+    give does not reset the values.
+  - Only commands that end with GOOD status count.
+  - This is the rate inside commands. The host's overall throughput, bytes
+    of an operation divided by its duration, is lower. A host that moves one
+    sector per command (an EPS save) gets a low figure here as well.
+
+  Seen with a classic Ensoniq EPS, each within 4 % of the figure worked out
+  from the Debug log of the same operation:
+
+  | After | `scsi_rd_kbs` | `scsi_wr_kbs` | Overall, for comparison |
+  |---|---|---|---|
+  | Board start | 0 | 0 | |
+  | The sampler's boot | 92 | 0 | |
+  | A load (491 blocks in 127-sector reads) | 584 | 0 | 275 kB/s |
+  | A save (527 reads and 509 writes, one sector each) | 207 | 126 | about 20 kB/s |
+
+  The values did not change across `@take` and `@give`.
+
 `@take` waits for a pause in the SCSI host's commands to that drive: it is
 carried out when the host has sent the drive nothing for 0.5 s. A host that
 is loading or saving sends its commands in quick succession, so the take

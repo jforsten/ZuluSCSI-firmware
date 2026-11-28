@@ -3072,6 +3072,9 @@ void scsiDiskStartWrite(uint32_t lba, uint32_t blocks)
         scsiDev.dataLen = 0;
         scsiDev.dataPtr = 0;
 
+        // Timed for the transfer rate that the USB media handoff reports
+        usbHandoffScsiTransferStart(scsiDev.target->targetId, blocks * bytesPerSector, true);
+
         scsiDiskPrefetchInvalidate(scsiDev.target->targetId);
 
         if (img.ejectFixedDiskPending)
@@ -3895,6 +3898,9 @@ void scsiDiskStartRead(uint32_t lba, uint32_t blocks)
         scsiDev.phase = DATA_IN;
         scsiDev.dataLen = 0;
         scsiDev.dataPtr = 0;
+
+        // Timed for the transfer rate that the USB media handoff reports
+        usbHandoffScsiTransferStart(scsiDev.target->targetId, blocks * bytesPerSector, false);
 
 #ifdef PREFETCH_BUFFER_SIZE
         uint32_t prefetch_sectors = 0;

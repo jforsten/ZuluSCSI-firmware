@@ -159,6 +159,29 @@ dropped with `@ERR take ... reason=scsi-busy`.
 - A take that finds the media away from the SCSI host already (repeated
   `@take`) does not wait.
 
+### Measured SCSI transfer rate
+
+`@status` reports, per drive, the rate of the SCSI host's read and write
+commands (`scsi_rd_kbs`, `scsi_wr_kbs`). Stock firmware has no such
+measurement: `scsiDev.hostSpeedKBs` only holds the nominal rate of a
+negotiated synchronous mode.
+
+- `scsiDiskStartRead()` and `scsiDiskStartWrite()` call
+  `usbHandoffScsiTransferStart()` with the byte count once the transfer is
+  set up, which notes the time in microseconds.
+- The main-loop hooks (`usbHandoffScsiCommand()` while a command is in
+  progress, `usbHandoffPoll()` with the bus free) see the phase leave DATA
+  IN or DATA OUT and add bytes and time to the drive's totals, if the
+  command reached the status phase with GOOD status. The phase changes one
+  step per main-loop pass, so the end is seen in the pass in which it
+  happens.
+- The totals belong to one operation of the host, in the sense of the
+  section above (commands with pauses under `HANDOFF_TAKE_QUIET_MS`). The
+  first read of a new operation clears the read totals, the first write the
+  write totals.
+- Not covered: the verify variants of write, and commands of other device
+  types that do not go through these two functions.
+
 On the USB side the callbacks use a snapshot taken at `@take`: first SD
 sector, sector count, writable flag. They never touch the `ImageBackingStore`
 object or SdFat, only `SD.card()->readSectors()/writeSectors()`. Ownership is a
@@ -540,5 +563,30 @@ in that session; the board's uptime and its behaviour identify the build.
 - The idle EPS sends no command to the drive (240 s watched).
 - Not tested: a take during the EPS's boot, the stock OS with this build,
   other sampler models.
+
+2026-11-28, firmware that reports the SCSI transfer rate (built 16:09):
+
+- Builds for `ZuluSCSI_RP2040` (flash 444,376 bytes, static RAM 204,408
+  bytes) and for `ZuluSCSI_Pico_2`, where the feature is compiled out.
+- Installed through the USB bootloader. Reports
+  `2026-11-28T16:09:48 git:8318f92-dirty`.
+- USB only: `@status` shows `scsi_rd_kbs=0 scsi_wr_kbs=0` after the start.
+  Three rounds of take, read the first 8 MiB twice, give: same checksum
+  every time, 811 kB/s; the USB reads leave the two values at 0.
+- With the classic EPS (fourth report in
+  [06-field-reports.md](06-field-reports.md), logs
+  `reports/2026-11-28-eps-fw1609-*.log`), the reported value against the
+  figure worked out from the Debug log of the same operation:
+  - after the EPS's boot: read 92 against 93 kB/s;
+  - after a load: read 584 against 585 kB/s (14 reads, 265,728 bytes in
+    454 ms; 275 kB/s over the operation's 966 ms);
+  - after a save: read 207 against 198, write 126 against 122 kB/s (527
+    reads and 509 writes, almost all of one sector).
+  The log's figures include the Debug output and the status phase, which
+  the firmware does not count; that explains why they are the lower ones.
+- The values stay unchanged across `@take` and `@give`. No watchdog,
+  refusal or error line.
+- Not tested: an operation longer than a few seconds, a bank load, other
+  sampler models, more than one drive.
 
 Update this section as steps are verified.
