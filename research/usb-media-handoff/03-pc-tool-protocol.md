@@ -169,6 +169,15 @@ Measured with an Ensoniq EPS and the default times, from sending `@take` to its 
 the load's last command. Sent during a save or during four loads in a row:
 `scsi-busy` after 5.0 s, and the sampler's operation finished undisturbed.
 
+With `USBMediaHandoffQuietTime = 2000` and `USBMediaHandoffTakeTimeout =
+10000` on the same sampler: `@OK take` 2.5 s after a `@take` sent 0.5 s
+into a load, 2,000 ms after the load's last command. Sent 0.5 s into a
+14-second save: `scsi-busy` after 10.1 s. Sent 9 s into the save: the take
+waits the save out, `@OK take` after 6.4 s, 2,002 ms after the save's last
+command, and the saved file is intact. Five loads in a row with `@take`
+during the first: `@OK take` after 8.1 s; ten loads: `scsi-busy` after
+10.0 s.
+
 Both commands can be repeated safely: `@take` when USB already has the media
 and `@give` when the SCSI host already has it both answer `@OK`.
 
@@ -334,7 +343,7 @@ that time.
 
 ### Seen with a classic Ensoniq EPS
 
-From the three reports of 2026-11-28 in
+From the reports of 2026-11-28 in
 [06-field-reports.md](06-field-reports.md). OS: a modified release based on
 2.49, and one boot with stock 2.49. Other Ensoniq models were not tried.
 

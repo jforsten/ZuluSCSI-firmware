@@ -14,19 +14,18 @@ build does not depend on the `.pio` build folder.
   `2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`, because it was
   built before that commit existed (`43b6514` is the commit before it).
 - The `.uf2` is the build installed on the test board. It has been checked
-  over USB only, with the default settings, with values out of range and
-  with 2000 and 10000 ms; **the wait itself has not been tested with other
-  values than the defaults, and this build not with a SCSI host** (see the
-  last entry of "Test status" in
-  [../02-prototype-design.md](../02-prototype-design.md)). The
-  build before it, in commit `43b6514`, is the last one tested with an
-  Ensoniq EPS; with the default settings the two should behave alike. The
-  `.bin` comes from the same build but was not installed.
+  over USB with the default settings, with values out of range and with
+  2000 and 10000 ms, and with an Ensoniq EPS with 2000 and 10000 ms (see
+  the last entry of "Test status" in
+  [../02-prototype-design.md](../02-prototype-design.md)). With the EPS
+  and the default times it is the build before it, in commit `43b6514`,
+  that was tested. The `.bin` comes from the same build but was not
+  installed.
 - Which build each report in
   [../06-field-reports.md](../06-field-reports.md) used: the first two the
   build of 02:12 (files in commit `25d685e`), the third the build of 14:52
   (files in commit `a7d13f8`), the fourth the build of 16:09 (files in
-  commit `43b6514`).
+  commit `43b6514`), the fifth this build.
 - History of the builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has

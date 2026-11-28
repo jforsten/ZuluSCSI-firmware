@@ -103,8 +103,8 @@ tell the user what is missing.
   appears as a drive (FAT32 here, on the letter the handoff drive had).
   Ejecting that drive lets the board start normally with the changed
   file. SCSI emulation does not run in between, so do this only while the
-  sampler is idle. Tried once with an idle EPS attached; whether the EPS
-  carries on afterwards without a restart is not confirmed yet.
+  sampler is idle. Done twice with an idle EPS attached; the EPS carried
+  on afterwards with nothing done on its side.
 
   `EnableUnitAttention` must be 0 for an Ensoniq EPS (or absent, with no
   system preset that turns it on): with 1 the sampler does not boot from

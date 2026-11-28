@@ -624,8 +624,24 @@ in that session; the board's uptime and its behaviour identify the build.
   commands to the drive, for at most 10000 ms`, and `@status` ends with
   `take_quiet_ms=2000 take_timeout_ms=10000`. Three rounds of take, read,
   give as above, same checksum; `@OK take` after 0.05 s with a silent host.
-- **Not tested: the wait itself with other values than the defaults**,
-  which needs a SCSI host that sends commands; a quiet time of 0; this
-  build with a SCSI host at all.
+- With the classic EPS and 2000 / 10000 ms (fifth EPS report in
+  [06-field-reports.md](06-field-reports.md), logs
+  `reports/2026-11-28-eps-fw1708-*.log`):
+  - The EPS carried on after the board's three restarts (the flash and
+    two card reader cycles) with nothing done on its side; a load works.
+  - Take 0.5 s into a load: the load completes, `@OK take` 2,000 ms after
+    the bus went free.
+  - Take 0.5 s into a save of 14 s: `scsi-busy` after 10.1 s, the save
+    completes.
+  - Take 9 s into such a save: the save completes, `@OK take` 2,002 ms
+    after its last command, 6.4 s after the `@take`. The file system
+    check passes and the saved file is as after an undisturbed save. This
+    is the first take that waited out a save.
+  - Loads sent back to back, with pauses of 0.31 to 0.48 s between them:
+    after five loads `@OK take` 2,000 ms after the last one; with ten,
+    `scsi-busy` after 10.0 s and all loads complete.
+  - No watchdog, refusal or event line.
+- Not tested: a quiet time of 0; other values with a SCSI host; the EPS's
+  boot with this build.
 
 Update this section as steps are verified.

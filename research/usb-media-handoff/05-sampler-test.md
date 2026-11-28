@@ -10,7 +10,7 @@ test numbers below.
 
 ## Results so far
 
-Run on 2026-11-28 with a classic Ensoniq EPS (three reports in
+Run on 2026-11-28 with a classic Ensoniq EPS (five reports in
 [06-field-reports.md](06-field-reports.md)):
 
 | Test | Result on the classic EPS |
@@ -24,7 +24,7 @@ Run on 2026-11-28 with a classic Ensoniq EPS (three reports in
 | 6 Sampler started while taken | **fail**: the EPS hangs at `ENSONIQ EPS` and needs a power cycle after `@give` |
 | 7 Eject on the PC | pass |
 | 8 Ten rounds | pass, 10 of 10 |
-| 9 Take during a load | firmware built 02:12: the load fails, the SCSI bus hangs for 14 s, the EPS recovers by itself. Firmware built 14:52: **pass**, the take waits and the load completes; during a save the take answers `scsi-busy` and the save completes |
+| 9 Take during a load | firmware built 02:12: the load fails, the SCSI bus hangs for 14 s, the EPS recovers by itself. Firmware built 14:52: **pass**, the take waits and the load completes; during a save the take answers `scsi-busy` and the save completes. Firmware built 17:08 with a quiet time of 2 s and a timeout of 10 s: **pass**, the same, and a take sent 9 s into a save waits the save out |
 | 10 Unit attention setting | 0 is the only setting that boots |
 
 Also seen: the idle EPS sends nothing to the drive (four minutes watched).

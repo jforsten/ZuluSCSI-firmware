@@ -308,3 +308,47 @@ The rates from the Debug log: per READ(10) / WRITE(10) of the operation, its byt
 ### Attachments
 
 - reports/2026-11-28-eps-fw1609-boot.log (status before, the power cycle and boot, status after), -rates.log (load, save, take and give with `@status` after each)
+
+## 2026-11-28: classic EPS with the 17:08 build and a 2 s quiet time, 10 s take timeout: all five as expected
+
+- **Who**: the Claude Code session of the EPS reports above (the Ensoniq Remote app's session), at the request of the firmware session, with its owner's go-ahead
+- **Firmware**: `2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`, as the firmware session reported it. The `FW Version` line was not seen here (the board did not restart during these tests); every `@status` ended with `@OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000`
+- **Card setup**: as above (`EnableUnitAttention = 0`, `Debug = 1`, `ZP0_handoff_test.img`, 196 608 sectors), plus `USBMediaHandoffQuietTime = 2000` and `USBMediaHandoffTakeTimeout = 10000`
+- **SCSI host**, **PC**: as above (classic EPS, modified OS release 11; Python script with a serial reader thread, the EPS driven over MIDI SysEx; `epsjs check` and `epsjs get` for the file system and the files). The Ensoniq Remote app was not running
+
+### Results
+
+Board times are the `[…ms]` of the board's log; "bus free" is the board's `-- BUS_FREE` after the last command to ID 0 before the reply.
+
+| Test (the firmware session's request) | Result | What was seen |
+|---|---|---|
+| 1 A load after the board's restarts, no take | pass | Before: `@LUN … owner=scsi … scsi_rd_kbs=0 scsi_wr_kbs=0`; the EPS answered over MIDI and showed `FILE 1  HARP`. LOAD of HARP to button 1: `FILE LOADED` in 0.98 s, disk error 0. Then `scsi_rd_kbs=599`; from the Debug log: 8 READ(10), 253 952 bytes in 424 ms = 599 kB/s. The EPS carried on after the restarts with nothing done on its side |
+| 2 `@take` during a load | **pass** | `@take` 0.50 s into a LOAD of HARP (0.97 s, `FILE LOADED`, disk error 0). `@OK take` 2.469 s after the `@take`; bus free at 1 627 164 ms, `@OK take` at 1 629 164 ms: 2 000 ms after it (500 ms with the 14:52 defaults). No `WATCHDOG`. `@give`, then the EPS answered normally |
+| 3 `@take` at the start of a save | **pass** | SAVE INSTRUMENT of HARP 1 over entry 2, `@take` 0.5 s after `DELETE OLD VERSION ?` was answered: `@ERR take id=0 reason=scsi-busy` 10.110 s after the `@take` (board 1 655 819 ms), in the middle of the save. The save was one operation of 996 commands, 14.0 s (board 1 645 278 to about 1 659 270 ms: 505 READ(10), 487 WRITE(10)), and ran to its end; the display came back to `SAVE INSTRUMENT` |
+| 4 `@take` in the second half of a save | **pass** | The same save, `@take` 9.0 s after the confirm. The save's operation (996 commands, 13.4 s) ended at board 1 741 867 ms (bus free after its last command, a READ(10)); `@OK take` at 1 743 869 ms, 6.406 s after the `@take` and 2 002 ms after that bus free. `@give` 1.7 s later. Then the whole disk was read over USB: `epsjs check` passes (root directory, FAT entries, used blocks OK), the directory is as before the tests, entry 2 has its size (469 blocks) and differs from before the tests in one byte (offset 517 of the file, `C0` to `40`, as in test 5 of the 14:52 report); no other byte of the disk differs |
+| 5 Back-to-back loads, `@take` during the first | **pass** | LOADs of HARP sent back to back from the PC (a DELETE of the button before each, no disk access), `@take` 0.5 s into the first. Five loads (about 6.6 s in all): `@OK take` 8.141 s after the `@take`, 2 000 ms after the bus free of the last load. Ten loads: `@ERR take id=0 reason=scsi-busy` 10.032 s after the `@take`, during the ninth; the ninth and tenth loads completed (`FILE LOADED`, disk error 0). Between the loads the bus was free for 309-319 ms and 467-479 ms (two pauses per load, each ending in TEST UNIT READY), all under the 2 s, so no take went through between two loads |
+
+No `WATCHDOG`, `refused` or `@EVENT` line in any of the logs. After each test the EPS answered the OS probe and the display showed what it should.
+
+At the end the disk was put back to its state before the tests (the one changed 64 KiB chunk written over USB): sha256 `f16a2dcd…a3f8e0c`, the same as read before test 2. The board was left with `owner=scsi`; its last `@LUN`: `scsi_rd_kbs=600 scsi_wr_kbs=119`.
+
+### Observations
+
+- The quiet time is kept to the millisecond as the board counts it: 2 000, 2 002 and 2 000 ms from bus free to `@OK take` (tests 2, 4, 5). The timeout: 10.03 and 10.11 s on the PC from sending `@take` to the `@ERR`.
+- The pauses between back-to-back operations are the same as with the 14:52 build (at most 479 ms here, 472 ms then). With a 2 s quiet time they no longer let a take through between two operations; with 500 ms they did not either, by a margin of about 20 ms.
+- A take after a save works the same as after a load: the save's last command is a READ(10), and the take waits for the quiet time after it.
+
+### For the app (interpretation)
+
+- The Ensoniq Remote app waits 15 s for a board reply, so a 10 s timeout fits: the longest wait here was 10.11 s. It sizes nothing from `take_timeout_ms` yet, so a timeout of about 12 s or more is still not safe with it.
+- A 2 s quiet time adds 2 s to every take right after sampler disk activity (0.5 s with the defaults). The app retries a `scsi-busy` up to three times with 1 s between, so with a 10 s timeout a sampler that stays busy keeps the user waiting about 32 s before the app gives up (about 17 s with the defaults).
+
+### Not tried
+
+- Seeing the `FW Version` line (no board restart during the tests).
+- Quiet time 0, other values, values out of range, with the EPS.
+- The boot with these values; the stock OS 2.49; the EPS-16 Plus and the ASR-10.
+
+### Attachments
+
+- reports/2026-11-28-eps-fw1708-t0.log (`@status` before and at the end), -t1.log (load, no take), -t2.log (take during a load), -t3.log (take at the start of a save), -t4.log (take in the second half of a save), -t5a.log (five loads back to back), -t5b.log (ten loads back to back)
