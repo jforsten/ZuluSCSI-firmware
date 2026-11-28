@@ -53,10 +53,16 @@ extern bool g_sdcard_present;
 // until the watchdog reset. The same host leaves at most 16 ms between the
 // commands of one operation, and starts the next operation with TEST UNIT
 // READY, where a refusal is handled.
+// Default of the setting USBMediaHandoffQuietTime. 0 turns the wait off.
 #define HANDOFF_TAKE_QUIET_MS 500
 
 // After this long without such a pause the take is given up.
+// Default of the setting USBMediaHandoffTakeTimeout.
 #define HANDOFF_TAKE_TIMEOUT_MS 5000
+
+// Largest values the two settings accept
+#define HANDOFF_TAKE_QUIET_MAX_MS 60000
+#define HANDOFF_TAKE_TIMEOUT_MAX_MS 600000
 
 // A serial command line is abandoned if its characters stop arriving.
 #define HANDOFF_LINE_TIMEOUT_MS 2000
@@ -137,7 +143,7 @@ struct handoff_lun_t
     uint32_t last_scsi_ms;
 
     // Counts the SCSI host's operations on this drive: runs of commands
-    // with pauses shorter than HANDOFF_TAKE_QUIET_MS between them.
+    // with pauses shorter than g_operation_gap_ms between them.
     uint32_t scsi_operation;
 
     // Data moved by the SCSI host's read commands [0] and write commands [1]
@@ -153,6 +159,12 @@ struct handoff_lun_t
 
 static bool g_handoff_active;
 static uint8_t g_handoff_lun_count;
+
+// The two take settings, and the pause that separates two operations of
+// the SCSI host: the quiet time, or its default when the wait is off.
+static uint32_t g_take_quiet_ms = HANDOFF_TAKE_QUIET_MS;
+static uint32_t g_take_timeout_ms = HANDOFF_TAKE_TIMEOUT_MS;
+static uint32_t g_operation_gap_ms = HANDOFF_TAKE_QUIET_MS;
 static handoff_lun_t g_handoff_luns[S2S_MAX_TARGETS];
 
 // Write-behind buffer: one run of consecutive sectors that USB has written
@@ -520,6 +532,20 @@ void usbHandoffRevokeAll()
     }
 }
 
+// Read a time setting in milliseconds. A value outside 0..max_ms is not
+// used; the default applies and the log says so.
+static uint32_t read_time_setting(const char *key, long default_ms, long max_ms)
+{
+    long value = ini_getl("SCSI", key, default_ms, CONFIGFILE);
+    if (value < 0 || value > max_ms)
+    {
+        logmsg("USB media handoff: ", key, " = ", (int)value, " is outside 0 to ", (int)max_ms,
+               " ms, using ", (int)default_ms);
+        value = default_ms;
+    }
+    return (uint32_t)value;
+}
+
 void usbHandoffInit()
 {
     if (g_handoff_active)
@@ -531,6 +557,10 @@ void usbHandoffInit()
     {
         return;
     }
+
+    g_take_quiet_ms = read_time_setting("USBMediaHandoffQuietTime", HANDOFF_TAKE_QUIET_MS, HANDOFF_TAKE_QUIET_MAX_MS);
+    g_take_timeout_ms = read_time_setting("USBMediaHandoffTakeTimeout", HANDOFF_TAKE_TIMEOUT_MS, HANDOFF_TAKE_TIMEOUT_MAX_MS);
+    g_operation_gap_ms = g_take_quiet_ms ? g_take_quiet_ms : HANDOFF_TAKE_QUIET_MS;
 
     g_handoff_lun_count = 0;
 
@@ -575,6 +605,8 @@ void usbHandoffInit()
     g_handoff_active = true;
     logmsg("USB media handoff started with ", (int)g_handoff_lun_count,
            " LUN(s). Serial commands: @status, @take [id], @give [id]");
+    logmsg("USB media handoff: a take waits for ", (int)g_take_quiet_ms,
+           " ms without SCSI commands to the drive, for at most ", (int)g_take_timeout_ms, " ms");
 }
 
 void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write)
@@ -630,7 +662,7 @@ void usbHandoffScsiCommand(int scsi_id)
     {
         // First pass of this command. After a pause it starts a new
         // operation of the SCSI host.
-        if (!lun->scsi_seen || (uint32_t)(millis() - lun->last_scsi_ms) >= HANDOFF_TAKE_QUIET_MS)
+        if (!lun->scsi_seen || (uint32_t)(millis() - lun->last_scsi_ms) >= g_operation_gap_ms)
         {
             lun->scsi_operation++;
         }
@@ -711,7 +743,7 @@ void usbHandoffPoll()
                 // for it to pause. If it is away already, nothing changes
                 // for that host.
                 bool quiet = img.usb_hold || !lun.scsi_seen ||
-                             (uint32_t)(now - lun.last_scsi_ms) >= HANDOFF_TAKE_QUIET_MS;
+                             (uint32_t)(now - lun.last_scsi_ms) >= g_take_quiet_ms;
 
                 if (quiet)
                 {
@@ -719,7 +751,7 @@ void usbHandoffPoll()
                     lun.request_timed = HANDOFF_REQ_NONE;
                     do_take(lun);
                 }
-                else if (waited >= HANDOFF_TAKE_TIMEOUT_MS)
+                else if (waited >= g_take_timeout_ms)
                 {
                     lun.request = HANDOFF_REQ_NONE;
                     lun.request_timed = HANDOFF_REQ_NONE;
@@ -807,7 +839,8 @@ static void serial_status()
                    " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs);
         }
     }
-    logmsg("@OK status luns=", (int)g_handoff_lun_count);
+    logmsg("@OK status luns=", (int)g_handoff_lun_count,
+           " take_quiet_ms=", (int)g_take_quiet_ms, " take_timeout_ms=", (int)g_take_timeout_ms);
 }
 
 // Parse the optional SCSI ID argument. Returns the LUN, or nullptr after

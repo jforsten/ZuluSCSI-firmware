@@ -35,7 +35,7 @@ another sampler model.
 ## What you need
 
 - ZuluSCSI Mini RP2040 with the firmware from [firmware/](firmware/README.md)
-  (reports `git:8318f92-dirty`, built `2026-11-28T16:09:48`) or newer.
+  (reports `git:43b6514-dirty`, built `2026-11-28T17:08:56`) or newer.
 - Its SD card with an Ensoniq disk image on it (see "Preparing the card").
 - The sampler, connected to the board's SCSI connector as for normal use.
 - A PC connected to the board's USB port **at the same time**.

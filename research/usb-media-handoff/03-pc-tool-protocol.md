@@ -77,7 +77,7 @@ exactly one participating drive.
 
 | Command | Reply on success | Meaning |
 |---|---|---|
-| `@status` | one `@LUN ...` line per drive, then `@OK status luns=<n>` | List drives and who has the media |
+| `@status` | one `@LUN ...` line per drive, then `@OK status luns=<n> take_quiet_ms=<n> take_timeout_ms=<n>` | List drives and who has the media |
 | `@take [id]` | `@OK take id=<id> sectors=<n> ro=<0\|1>` | Media goes to USB |
 | `@give [id]` | `@OK give id=<id>` | Media goes back to the SCSI host |
 
@@ -131,6 +131,12 @@ firmware built `2026-11-28T16:09:48` and later adds two at the end of every
 
   The values did not change across `@take` and `@give`.
 
+The `@OK status` line also carries the two times of the take wait described
+below, as set on the board (firmware built `2026-11-28T17:08:56` and
+later; older builds send only `luns=<n>`). A tool should
+wait for the reply to `@take` for at least `take_timeout_ms` plus a few
+seconds.
+
 `@take` waits for a pause in the SCSI host's commands to that drive: it is
 carried out when the host has sent the drive nothing for 0.5 s. A host that
 is loading or saving sends its commands in quick succession, so the take
@@ -139,7 +145,25 @@ answer is `@ERR take id=<id> reason=scsi-busy` and the media stays with the
 SCSI host. This is in the firmware built `2026-11-28T14:52:00` and later;
 the build before it took the media at once.
 
-Measured with an Ensoniq EPS, from sending `@take` to its reply: 0.02 to
+The 0.5 s and the 5 s are defaults. Both can be set in `zuluscsi.ini`, in
+the `[SCSI]` section, in milliseconds; the board reads them when it starts:
+
+```ini
+USBMediaHandoffQuietTime = 500     ; pause the take waits for, 0 to 60000
+USBMediaHandoffTakeTimeout = 5000  ; how long it waits for that pause, 0 to 600000
+```
+
+- `USBMediaHandoffQuietTime = 0` turns the wait off: the take is carried
+  out at once, as in the build of 02:12.
+- Raise the quiet time for a host that pauses for longer than 0.5 s in the
+  middle of one operation without checking readiness afterwards. Find the
+  longest such pause in a log made with `Debug = 1` and go above it.
+- Raise the timeout to let a take wait out a long operation instead of
+  answering `scsi-busy`. A save on a classic EPS takes about 15 s.
+- A value outside the range is not used; the default applies and the log
+  says so.
+
+Measured with an Ensoniq EPS and the default times, from sending `@take` to its reply: 0.02 to
 0.06 s with the sampler idle; 0.5 s right after a load; 0.8 s when sent
 0.7 s into a one-second load, the `@OK take` coming exactly 500 ms after
 the load's last command. Sent during a save or during four loads in a row:
@@ -197,7 +221,8 @@ These can arrive at any time and are not replies to a command:
   another drive it can take as long as that transfer. Use a timeout of 15
   seconds or more.
 - `@take` waits until the SCSI host has sent the drive no command for
-  500 ms, at most 5 s. With an idle host it is immediate.
+  500 ms, at most 5 s (both adjustable, see "Commands and replies"). With
+  an idle host it is immediate.
 - `@give` waits until USB has done no read or write for 300 ms, at most 5 s.
 - `@status` answered in about 0.3 s while a USB read was running.
 

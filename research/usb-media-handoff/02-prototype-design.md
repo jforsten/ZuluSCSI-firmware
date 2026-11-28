@@ -32,6 +32,13 @@ USBMediaHandoff = 1
 EnableUnitAttention = 0
 ```
 
+Optional, with their defaults:
+
+```ini
+USBMediaHandoffQuietTime = 500     ; ms without SCSI commands before a take is carried out, 0 = no wait
+USBMediaHandoffTakeTimeout = 5000  ; ms a take waits for that before it answers scsi-busy
+```
+
 `EnableUnitAttention = 1` would tell the SCSI host about the media change
 with a UNIT ATTENTION on its next command. A classic Ensoniq EPS does not
 boot with that setting (see "Test status", 2026-11-28 with the EPS), so 0 is
@@ -139,9 +146,11 @@ So a take is held back until the host has paused. The main loop calls
 `usbHandoffScsiCommand()` with the target's SCSI ID on every pass in which
 a command is in progress, and `usbHandoffPoll()`, which only runs with the
 bus free, turns that into the time the drive's last command ended. A take
-is carried out when that is at least `HANDOFF_TAKE_QUIET_MS` (500 ms) ago.
-If the host does not pause for `HANDOFF_TAKE_TIMEOUT_MS` (5 s), the take is
-dropped with `@ERR take ... reason=scsi-busy`.
+is carried out when that is at least the quiet time ago (500 ms unless
+`USBMediaHandoffQuietTime` says otherwise). If the host does not pause
+within the timeout (5 s, `USBMediaHandoffTakeTimeout`), the take is dropped
+with `@ERR take ... reason=scsi-busy`. Both settings are read once, in
+`usbHandoffInit()`; `@status` reports them.
 
 - Every command to that SCSI ID counts, not only reads and writes: a take
   between a successful TEST UNIT READY and the read that follows it would
@@ -153,9 +162,11 @@ dropped with `@ERR take ... reason=scsi-busy`.
   The EPS does while booting: 13.7 s between two reads of the drive, with
   no TEST UNIT READY, while it tries the other SCSI IDs. A take during its
   boot still hangs the bus.
-- A host that polls the drive more often than every 500 ms never lets a
-  take through. No such host has been tried; the times would have to
-  become settings for it.
+- A host that polls the drive more often than the quiet time never lets a
+  take through. No such host has been tried; the quiet time would have to
+  be set below its polling interval, or to 0.
+- With the quiet time at 0 the wait is off. The rate measurement below
+  then still separates operations by the default 500 ms.
 - A take that finds the media away from the SCSI host already (repeated
   `@take`) does not wait.
 
@@ -176,7 +187,7 @@ negotiated synchronous mode.
   step per main-loop pass, so the end is seen in the pass in which it
   happens.
 - The totals belong to one operation of the host, in the sense of the
-  section above (commands with pauses under `HANDOFF_TAKE_QUIET_MS`). The
+  section above (commands with pauses under the quiet time). The
   first read of a new operation clears the read totals, the first write the
   write totals.
 - Not covered: the verify variants of write, and commands of other device
@@ -588,5 +599,19 @@ in that session; the board's uptime and its behaviour identify the build.
   refusal or error line.
 - Not tested: an operation longer than a few seconds, a bank load, other
   sampler models, more than one drive.
+
+2026-11-28, firmware with the take wait's times as settings (built 17:08):
+
+- Builds for `ZuluSCSI_RP2040` (flash 444,984 bytes, static RAM 204,408
+  bytes) and for `ZuluSCSI_Pico_2`, where the feature is compiled out.
+- Installed through the USB bootloader. Reports
+  `2026-11-28T17:08:56 git:43b6514-dirty`.
+- USB only, with neither setting in the card's `zuluscsi.ini`: `@status`
+  ends with `@OK status luns=1 take_quiet_ms=500 take_timeout_ms=5000`.
+  Three rounds of take, read the first 8 MiB twice, give: same checksum
+  every time, 811 kB/s; `@OK take` after 0.05 s, `@OK give` after 0.3 s.
+- **Not tested: any value other than the defaults**, a value outside the
+  range, a quiet time of 0, and this build with a SCSI host. The start-up
+  log line that states the two times was not looked at.
 
 Update this section as steps are verified.

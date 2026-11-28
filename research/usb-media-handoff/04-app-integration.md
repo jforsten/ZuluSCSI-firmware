@@ -75,10 +75,12 @@ tell the user what is missing.
 
 - Firmware: the build in [firmware/](firmware/README.md) or newer from the
   branch. At start-up it logs
-  `FW Version: 2026.11.24-release 2026-11-28T16:09:48 git:8318f92-dirty`.
-  Two earlier builds are also usable: `2026-11-28T14:52:00`, which lacks
-  the rate fields in `@status`, and `2026-11-28T02:12:46`, which also lacks
-  the wait in `@take`. Builds older than that do not stop the SCSI host
+  `FW Version: 2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`.
+  Three earlier builds are also usable: `2026-11-28T16:09:48`, which has
+  fixed times for the wait in `@take` and does not report them in
+  `@status`; `2026-11-28T14:52:00`, which also lacks the rate fields in
+  `@status`; and `2026-11-28T02:12:46`, which also lacks the wait in
+  `@take`. Builds older than that do not stop the SCSI host
   from reading and writing during a handoff and must not be used with a
   host.
 - `zuluscsi.ini` on the SD card:
@@ -88,6 +90,13 @@ tell the user what is missing.
   USBMediaHandoff = 1
   EnableUnitAttention = 0
   ```
+
+  Two optional settings adjust the take wait described under "Rules that
+  protect the data": `USBMediaHandoffQuietTime` (default 500, in ms) and
+  `USBMediaHandoffTakeTimeout` (default 5000). The tool can read what the
+  board uses from the `@OK status` line (`take_quiet_ms`,
+  `take_timeout_ms`) and should size its own wait for the `@take` reply
+  from `take_timeout_ms`.
 
   `EnableUnitAttention` must be 0 for an Ensoniq EPS (or absent, with no
   system preset that turns it on): with 1 the sampler does not boot from

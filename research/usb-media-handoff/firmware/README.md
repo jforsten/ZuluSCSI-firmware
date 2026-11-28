@@ -6,22 +6,25 @@ build does not depend on the `.pio` build folder.
 
 | File | Use | SHA-256 |
 |---|---|---|
-| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `bde55216ca7fb35287f8c6412040be684951f6c7b9e1ece501409e3101944d63` |
-| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `715ebc0ab0c64941e30ca6de3f0ac31de113c9e18b0cb6b17f9adb9ba6a9fba0` |
+| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `b35daac5ebb9cc87f4129b56d8c3b39cb186b3e59830481e3d89f25bf19896a6` |
+| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `d9274b1c019767b119e37cbdec27ca95883d19284486f21d613d68570bcb4713` |
 
-- Built 2026-11-28 16:09 from the source in the commit that carries these
+- Built 2026-11-28 17:08 from the source in the commit that carries these
   files. The firmware reports itself as
-  `2026.11.24-release 2026-11-28T16:09:48 git:8318f92-dirty`, because it was
-  built before that commit existed (`8318f92` is the commit before it).
+  `2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`, because it was
+  built before that commit existed (`43b6514` is the commit before it).
 - The `.uf2` is the build installed on the test board. It has been checked
-  over USB and with an Ensoniq EPS, including what it adds (see the last
-  two entries of "Test status" in
-  [../02-prototype-design.md](../02-prototype-design.md)). The `.bin` comes
-  from the same build but was not installed.
+  over USB with the default settings only, **not with a SCSI host and not
+  with other values of the two new settings** (see the last entry of "Test
+  status" in [../02-prototype-design.md](../02-prototype-design.md)). The
+  build before it, in commit `43b6514`, is the last one tested with an
+  Ensoniq EPS; with the default settings the two should behave alike. The
+  `.bin` comes from the same build but was not installed.
 - Which build each report in
   [../06-field-reports.md](../06-field-reports.md) used: the first two the
   build of 02:12 (files in commit `25d685e`), the third the build of 14:52
-  (files in commit `a7d13f8`), the fourth this build.
+  (files in commit `a7d13f8`), the fourth the build of 16:09 (files in
+  commit `43b6514`).
 - History of the builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has
@@ -36,8 +39,11 @@ build does not depend on the `.pio` build folder.
     reason=scsi-busy` if that does not happen within 5 s. It reports itself
     as `2026-11-28T14:52:00 git:b785dc2-dirty`; that hash is not in the
     repository, go by the build time.
-  - this build: `@status` reports the measured rate of the SCSI host's
-    reads and writes (`scsi_rd_kbs`, `scsi_wr_kbs`).
+  - built 16:09, in commit `43b6514`: `@status` reports the measured rate
+    of the SCSI host's reads and writes (`scsi_rd_kbs`, `scsi_wr_kbs`).
+  - this build: the two times of the take wait are the settings
+    `USBMediaHandoffQuietTime` and `USBMediaHandoffTakeTimeout`, and
+    `@status` reports them (`take_quiet_ms`, `take_timeout_ms`).
 
 ## Installing
 
