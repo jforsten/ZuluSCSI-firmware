@@ -16,14 +16,15 @@ build does not depend on the `.pio` build folder.
   redone before publishing, so that hash is not in the repository; go by
   the build time.
 - The `.uf2` is the build installed on the test board. It has been checked
-  over USB only (see the last entry of "Test status" in
-  [../02-prototype-design.md](../02-prototype-design.md)); **what it adds
-  has not been run with a SCSI host yet.** The `.bin` comes from the same
-  build but was not installed.
-- The tests with the Ensoniq EPS in
+  over USB and with an Ensoniq EPS, including what it adds (see the last
+  two entries of "Test status" in
+  [../02-prototype-design.md](../02-prototype-design.md)). The `.bin` comes
+  from the same build but was not installed.
+- The first two reports with the Ensoniq EPS in
   [../06-field-reports.md](../06-field-reports.md) used the build before
   this one (`2026-11-28T02:12:46 git:48fce31-dirty`). Its files are in the
-  history of this folder, in commit `25d685e`.
+  history of this folder, in commit `25d685e`. The third report used this
+  build.
 - History of the builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has

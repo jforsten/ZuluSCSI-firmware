@@ -101,9 +101,13 @@ is loading or saving sends its commands in quick succession, so the take
 does not land in the middle of that. If no such pause comes within 5 s, the
 answer is `@ERR take id=<id> reason=scsi-busy` and the media stays with the
 SCSI host. This is in the firmware built `2026-11-28T14:52:00` and later;
-the build before it took the media at once. With an idle host the reply
-came in under 0.1 s. The waiting and `scsi-busy` have not been seen yet:
-they need a SCSI host that is busy.
+the build before it took the media at once.
+
+Measured with an Ensoniq EPS, from sending `@take` to its reply: 0.02 to
+0.06 s with the sampler idle; 0.5 s right after a load; 0.8 s when sent
+0.7 s into a one-second load, the `@OK take` coming exactly 500 ms after
+the load's last command. Sent during a save or during four loads in a row:
+`scsi-busy` after 5.0 s, and the sampler's operation finished undisturbed.
 
 Both commands can be repeated safely: `@take` when USB already has the media
 and `@give` when the SCSI host already has it both answer `@OK`.
@@ -269,7 +273,7 @@ that time.
 
 ### Seen with a classic Ensoniq EPS
 
-From the two reports of 2026-11-28 in
+From the three reports of 2026-11-28 in
 [06-field-reports.md](06-field-reports.md). OS: a modified release based on
 2.49, and one boot with stock 2.49. Other Ensoniq models were not tried.
 
@@ -282,27 +286,35 @@ from that.
 
 | Situation | What happens |
 |---|---|
-| Sampler idle, media taken, then load, save or directory read | TEST UNIT READY is refused, display `DISK DRIVE NOT READY`, nothing is read. The sampler keeps working. (Load and directory read tested; save not tested.) |
+| Sampler idle, media taken, then load, save or directory read | TEST UNIT READY is refused, display `DISK DRIVE NOT READY`, nothing is read or written. The sampler keeps working. For a save the checksum of the whole disk was the same before and after. |
 | After `@give` | The next disk operation works at once. The display keeps `DISK DRIVE NOT READY` until then. |
 | Content changed on the PC | The EPS keeps its directory in memory. It shows the change after the directory is read again; no restart, no reselecting of the device. |
 | Content changed on the sampler (save) | Visible on the PC after the next `@take`. |
 | `@take` during a load, firmware built 02:12 | The next read is refused and the bus hangs for 14 s. The EPS gives up after 5.6 s with `DISK NOT RESPONDING` and keeps working; after `@give` the load works. |
-| `@take` during a load, firmware built 14:52 | Expected: the take waits until the load has finished. **Not yet tested with the sampler.** |
+| `@take` during a load, firmware built 14:52 | The take waits. The load completes normally, `@OK take` follows 500 ms after its last command. No hang. |
+| `@take` during a save, firmware built 14:52 | `@ERR take ... reason=scsi-busy` after 5 s. The save runs to its end; the file system check passes afterwards. (A save is about 500 single-sector writes over 15 s.) |
+| `@take` while the sampler boots | Not covered by the wait, and not tried: see the pauses below. Expected to hang like a power-on with the media taken. |
 | Sampler switched on while the media is taken | Its first disk command is a READ(10) without TEST UNIT READY. The bus hangs, the EPS stays at `ENSONIQ EPS` and does not try again after `@give`. It has to be switched off and on with the media back. |
 | `EnableUnitAttention = 1` | The same hang at every boot, because the unit attention after power-on is also a CHECK CONDITION on that first read. The EPS shows `PLEASE INSERT DISK`. This happens without any handoff. **Use `EnableUnitAttention = 0`.** |
 
-Pauses between commands, from the logs: inside one operation the EPS leaves
-at most 16 ms between commands. Between operations (directory read, then
-the load itself) there were pauses of 0.3 to 0.8 s, each followed by a new
-TEST UNIT READY. While booting it pauses for up to 4.1 s between reads,
-with no TEST UNIT READY. The 0.5 s that `@take` waits for is chosen from
-these numbers: it covers an operation in progress, and it does not cover
-the boot.
+Pauses between commands to the drive, from the logs:
 
-Not tried: a save while the media is taken, `@take` during a save, take and
-give with the stock OS, EPS-16 Plus, ASR-10. In the refusal test the image
-was not checksummed before and after; the log shows that no read reached
-the board.
+- Inside one operation: at most 3 ms in a load, at most 16 ms in a save.
+- Between operations: 0.3 to 0.8 s, each followed by a new TEST UNIT READY.
+  When a PC tool sends loads back to back, at most 0.47 s.
+- While booting: 13.7 s between two reads of the drive, with no TEST UNIT
+  READY. The EPS tries the other SCSI IDs in that time, and commands to
+  other IDs do not count for the take.
+- Idle: the EPS sends nothing at all (four minutes watched).
+
+The 0.5 s that `@take` waits for is chosen from these numbers: it covers an
+operation in progress, and it does not cover the boot. It is also close to
+the pause between back-to-back operations, so a take can get in between two
+of them. That is harmless: the next operation starts with TEST UNIT READY
+and is refused cleanly.
+
+Not tried: take and give with the stock OS, a take during the boot,
+EPS-16 Plus, ASR-10.
 
 ## Reference implementation
 

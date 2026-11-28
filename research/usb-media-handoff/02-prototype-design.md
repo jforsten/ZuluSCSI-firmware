@@ -150,8 +150,9 @@ dropped with `@ERR take ... reason=scsi-busy`.
   one operation, 0.3 to 0.8 s between operations (each then starting with
   TEST UNIT READY).
 - Not covered: a host that pauses for longer in the middle of something.
-  The EPS does while booting (up to 4.1 s between reads, no TEST UNIT
-  READY). A take during its boot still hangs the bus.
+  The EPS does while booting: 13.7 s between two reads of the drive, with
+  no TEST UNIT READY, while it tries the other SCSI IDs. A take during its
+  boot still hangs the bus.
 - A host that polls the drive more often than every 500 ms never lets a
   take through. No such host has been tried; the times would have to
   become settings for it.
@@ -513,9 +514,31 @@ logs in [06-field-reports.md](06-field-reports.md)):
   `@give` and their repeats answer as before. Three rounds of take, read
   the first 8 MiB twice, give: same checksum every time, 811 kB/s. `@take`
   answered in 0.05 to 0.08 s, `@give` in 0.33 s.
-- **Not tested: the wait itself and `reason=scsi-busy`.** Both need a SCSI
-  host that is using the drive. The first thing to run is test 9 of
-  [05-sampler-test.md](05-sampler-test.md), a take during a load: the load
-  should now complete and the take follow it, with no watchdog line.
+- The wait itself and `reason=scsi-busy` were not exercised in this check;
+  see the next entry.
+
+2026-11-28, the same build with the classic EPS (third report in
+[06-field-reports.md](06-field-reports.md), logs
+`reports/2026-11-28-eps-fw1452-*.log`). The `FW Version` line was not seen
+in that session; the board's uptime and its behaviour identify the build.
+
+- Boot, load and save as before (a save is 509 WRITE(10) commands in
+  15 s). No watchdog, refusal, `@ERR` or `@EVENT` line.
+- `@take` 0.7 s into a 1.0 s load: the load completes, `@OK take` at board
+  time 1,409,959 ms, exactly 500 ms after the bus went free at 1,409,459.
+- `@take` right after a load: 0.52 s. After a minute idle: 0.02 s. With the
+  media already taken: 0.03 s.
+- `@take` during four loads sent back to back (10.7 s): `@ERR take id=0
+  reason=scsi-busy` after 5.03 s, all loads complete. The bus was free for
+  at most 472 ms between them.
+- `@take` 1 s into a save: `scsi-busy` after 5.02 s while the EPS was
+  writing. The save completed; the file system check of the whole disk
+  passes and the saved file has its size.
+- Save on the sampler while the media is taken: 5 TEST UNIT READY and 5
+  REQUEST SENSE reach the board, no read, no write; `DISK DRIVE NOT READY`.
+  SHA-256 of all 196,608 sectors equal before and after.
+- The idle EPS sends no command to the drive (240 s watched).
+- Not tested: a take during the EPS's boot, the stock OS with this build,
+  other sampler models.
 
 Update this section as steps are verified.

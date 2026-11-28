@@ -15,9 +15,10 @@ read that next. Findings go into [06-field-reports.md](06-field-reports.md).
   `feature/usb-media-handoff`. It is not part of any official release.
 - Tested over USB on one ZuluSCSI Mini RP2040 with Windows 11: reads, writes,
   take, give, eject.
-- Tested with one SCSI host, a classic Ensoniq EPS, on 2026-11-28 (the two
+- Tested with one SCSI host, a classic Ensoniq EPS, on 2026-11-28 (three
   reports in [06-field-reports.md](06-field-reports.md)): boot, load, save,
-  refusal while taken, changes in both directions, ten edit rounds. It works
+  refusal while taken, changes in both directions, ten edit rounds, a take
+  during a load and during a save. It works
   under the conditions in "Rules that protect the data". Other Ensoniq
   models were not tried.
 - Each statement below is marked when it comes from reading the source or is
@@ -241,18 +242,20 @@ Things to know:
    of the drive. On an Ensoniq EPS it is worse than that: the refused read
    hangs the SCSI bus for 14 seconds (see
    [03-pc-tool-protocol.md](03-pc-tool-protocol.md), "Seen with a classic
-   Ensoniq EPS"). A load survived this; a save was not tried and would leave
-   a half-written file. A tool that also talks to the sampler (MIDI) should
-   wait for its own load or save to finish before it takes. Otherwise ask
-   the user.
+   Ensoniq EPS"). A tool that also talks to the sampler (MIDI) should wait
+   for its own load or save to finish before it takes. Otherwise ask the
+   user.
 
    The firmware built `2026-11-28T14:52:00` adds a safety net: `@take` is
    held back until the sampler has sent the drive no command for 0.5 s, and
-   fails with `reason=scsi-busy` after 5 s. The reply to `@take` can
-   therefore take up to 5 s longer than before. It is a net, not a
-   replacement for this rule: it has not been tried with the sampler yet,
-   and it does not cover the sampler's boot, where the EPS pauses for up
-   to 4 s between reads.
+   fails with `reason=scsi-busy` after 5 s. Tested with the EPS: a take
+   sent during a load waited for the load to end, and a take sent during a
+   save got `scsi-busy` while the save finished intact. What it costs: the
+   reply to `@take` comes about 0.5 s later when the sampler has just used
+   the disk, and up to 5 s later when it ends in `scsi-busy`. It is a net,
+   not a replacement for this rule: it does not cover the sampler's boot,
+   during which the EPS leaves the drive alone for 13.7 s and then reads
+   without checking readiness.
 2. **Never leave the media taken while the sampler is switched on or
    restarted.** An EPS that starts without the media hangs at `ENSONIQ EPS`
    and does not recover when the media comes back; it has to be switched off
@@ -327,8 +330,9 @@ classic EPS from [06-field-reports.md](06-field-reports.md). The procedure
 is in [05-sampler-test.md](05-sampler-test.md).
 
 1. Does the sampler refuse to load and save while the media is taken?
-   Load and directory read: yes, `DISK DRIVE NOT READY`, nothing is read.
-   Save: not tried.
+   Yes, for load, directory read and save: `DISK DRIVE NOT READY`, no read
+   or write reaches the board. For the save, the checksum of the whole
+   disk was the same before and after.
 2. What does the sampler need after `@give` to see changed content? A
    directory re-read. No restart, no reselecting of the device.
 3. With or without `EnableUnitAttention`? Without. With it the EPS does not
@@ -337,24 +341,25 @@ is in [05-sampler-test.md](05-sampler-test.md).
    Yes.
 5. Does the tool's existing raw-disk code work unchanged? Not yet: it has
    to accept a drive letter path.
+6. What does `@take` do while the sampler loads or saves (firmware built
+   14:52)? During a load it waits and follows 0.5 s after the load. During
+   a save it answers `scsi-busy` after 5 s. Neither disturbs the sampler.
+7. Does the idle sampler poll the drive? No. Nothing in four minutes.
 
 ## Not known yet
 
-1. A save on the sampler while the media is taken. Expected to be refused
-   like a load, because the EPS checks readiness first. Not tried.
-2. `@take` during a save. Expected: the same 14 s bus hang as during a
-   load, and a half-written file on the image.
-3. Take and give with the stock OS 2.49 (only its boot was tried).
-4. `@take` during a load with the firmware built 14:52. Expected: the take
-   is delayed until the load has finished, and no bus hang. And `@take`
-   while the sampler boots: expected to hang as before.
-5. EPS-16 Plus, ASR-10 and other hosts. Whether they share the EPS's
+1. Take and give with the stock OS 2.49 (only its boot was tried).
+2. `@take` while the sampler boots. The wait does not cover it; expected to
+   hang the bus as a power-on with the media taken does. Not tried.
+3. EPS-16 Plus, ASR-10 and other hosts. Whether they share the EPS's
    problem with a refused read decides whether the three rules apply to
-   them.
-6. In the refusal test the image was not checksummed before and after.
-   The log shows no read or write reaching the board, which is the stronger
-   evidence, but the checksum comparison of test 2 is still worth doing
-   once.
+   them. They run their own SCSI code, so the classic EPS's behaviour
+   cannot be assumed.
+4. Whether any other answer to a read would suit the EPS better while the
+   media is away (BUSY, or data followed by an error). Not tried; see the
+   replies in [06-field-reports.md](06-field-reports.md).
+5. The app does not yet put `scsi-busy` in words or retry it (reported from
+   the tool's side).
 
 ## Before calling it done
 

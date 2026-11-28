@@ -12,8 +12,11 @@ with one SCSI host: a classic Ensoniq EPS (2026-11-28, see
 three rules are kept:
 
 - `EnableUnitAttention = 0` in `zuluscsi.ini`. With 1 the EPS does not boot.
-- Take the media only while the sampler is idle.
-- Do not switch the sampler on while the PC has the media.
+- Take the media only while the sampler is idle. The current firmware
+  backs this up: a take waits until the sampler has paused, and is refused
+  with `scsi-busy` if it does not. Tested during a load and a save.
+- Do not switch the sampler on while the PC has the media, and do not take
+  the media while the sampler boots. Nothing in the firmware covers these.
 
 The reason for all three is the same and is described in
 [03-pc-tool-protocol.md](03-pc-tool-protocol.md), "What the SCSI host sees".

@@ -10,25 +10,27 @@ test numbers below.
 
 ## Results so far
 
-Run on 2026-11-28 with a classic Ensoniq EPS (two reports in
+Run on 2026-11-28 with a classic Ensoniq EPS (three reports in
 [06-field-reports.md](06-field-reports.md)):
 
 | Test | Result on the classic EPS |
 |---|---|
 | 0 Board state | pass |
 | 1 Normal use | pass with `EnableUnitAttention = 0`; **the EPS does not boot with 1** |
-| 2 Refusal while taken | pass for load and directory read, judged from the log; no checksum taken, save not tried |
+| 2 Refusal while taken | pass for load, directory read and save. For the save: no read or write reached the board, and the checksum of the whole disk was the same before and after |
 | 3 Give back, no change | pass, works at once |
 | 4 Change from the PC | pass, after a directory re-read |
 | 5 Change from the sampler | pass |
 | 6 Sampler started while taken | **fail**: the EPS hangs at `ENSONIQ EPS` and needs a power cycle after `@give` |
 | 7 Eject on the PC | pass |
 | 8 Ten rounds | pass, 10 of 10 |
-| 9 Take during a load | firmware built 02:12: the load fails, the SCSI bus hangs for 14 s, the EPS recovers by itself. Firmware built 14:52: not run yet |
+| 9 Take during a load | firmware built 02:12: the load fails, the SCSI bus hangs for 14 s, the EPS recovers by itself. Firmware built 14:52: **pass**, the take waits and the load completes; during a save the take answers `scsi-busy` and the save completes |
 | 10 Unit attention setting | 0 is the only setting that boots |
 
-Still worth running: test 2 with the checksums and with a save, tests 3 and
-4 with the stock OS, and everything on another sampler model.
+Also seen: the idle EPS sends nothing to the drive (four minutes watched).
+
+Still worth running: tests 3 and 4 with the stock OS, and everything on
+another sampler model.
 
 ## What you need
 
@@ -237,12 +239,16 @@ On a classic EPS with the firmware built 02:12, the SCSI bus hangs for 14
 seconds after the take (the log shows `WATCHDOG TIMEOUT, attempting bus
 reset`), and the board answers serial commands only after that.
 
-With the firmware built 14:52 the take should wait instead. Expected: the
-load completes normally, `@OK take` arrives about half a second after its
-last read, and there is no watchdog line. With a load longer than 5 s:
+With the firmware built 14:52 the take waits instead. Expected, and seen
+on the classic EPS: the load completes normally, `@OK take` arrives half a
+second after its last command, and there is no watchdog line. When the
+sampler stays busy for more than 5 s (a save, or several loads in a row):
 `@ERR take id=0 reason=scsi-busy`, and the media stays with the sampler.
-**This has not been run yet and is the next thing to test.** Note the time
-between sending `@take` and its reply.
+Note the time between sending `@take` and its reply.
+
+With this firmware the test can also be done during a save, on an image
+with a copy: the save has to complete, and the file system has to be
+intact afterwards.
 
 ### 10. Optional: with the media change message
 

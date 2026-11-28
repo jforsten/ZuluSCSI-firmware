@@ -1,0 +1,12 @@
+15:37:17.097 NOTE idle, logging 240 s
+15:41:17.098 SEND @take
+15:41:17.123 [2626341ms] @OK take id=0 sectors=196608 ro=0
+15:41:17.123 NOTE @take -> @OK take id=0 sectors=196608 ro=0 after 0.016 s (board 2626341 ms)
+15:41:18.124 SEND @give
+15:41:18.131 [2627367ms] DBG ------ Device close tray on ID 0
+15:41:18.131 [2627368ms] @OK give id=0
+15:41:18.131 NOTE @give -> @OK give id=0 after 0.016 s (board 2627368 ms)
+15:41:18.736 SEND @status
+15:41:18.788 [2628016ms] @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0
+15:41:18.788 [2628016ms] @OK status luns=1
+15:41:18.788 NOTE @status -> @OK status luns=1 after 0.047 s (board 2628016 ms)
