@@ -5,8 +5,10 @@ ZuluSCSI running the handoff prototype. Written for whoever adds this to a
 disk tool (for example an EpsLin-based one). The firmware side is described in
 [02-prototype-design.md](02-prototype-design.md).
 
-Everything here was either read from the firmware source or observed in the
-bench tests on Windows 11 (2026-11-27). Items that were not tested are marked.
+Everything here was either read from the firmware source, observed in the
+bench tests on Windows 11 (2026-11-27), or seen with a classic Ensoniq EPS
+attached (2026-11-28, [06-field-reports.md](06-field-reports.md)). Items that
+were not tested are marked.
 
 ## Overview
 
@@ -156,8 +158,13 @@ These can arrive at any time and are not replies to a command:
 | USB | Disk with media, 512 byte sectors, `sectors` from the `@OK take` reply. |
 
 After `@OK take` the operating system needs a moment to notice the media. In
-the tests on Windows it was there within 3 seconds. Poll until the disk
-reports a size, or retry opening it, rather than using a fixed delay.
+the tests on Windows it was there within 3 seconds (0.44 to 0.77 s in the EPS
+session). Poll until the disk reports a size, or retry opening it, rather
+than using a fixed delay.
+
+On Windows, ask for the size (`IOCTL_DISK_GET_LENGTH_INFO`) on a handle
+opened with **read access**. A handle opened with no access rights reports
+length 0 even when the media is there.
 
 ### Opening it
 
@@ -170,7 +177,10 @@ reports a size, or retry opening it, rather than using a fixed delay.
     table, the drive letter would start at the first partition instead; that
     case was not tested.
   - Explorer may offer to format the disk because it sees no file system.
-    Decline.
+    Decline. (Not seen in the session with a real Ensoniq image; the screen
+    was checked once.)
+  - Tested with a real Ensoniq image: the whole 96 MiB disk written and read
+    back with equal checksum, and partial writes.
 - **Linux / macOS** (not tested): the whole-disk device, e.g. `/dev/sdX`.
 
 ### Reading and writing
@@ -198,9 +208,13 @@ reports a size, or retry opening it, rather than using a fixed delay.
 ### Eject from the PC
 
 Ejecting the disk in the operating system gives the media back, the same as
-`@give`. "Eject" in Windows Explorer does this (tested). Other ways of
-removing a device, and other operating systems, were not tested. A tool
-should use `@give` and not rely on eject.
+`@give`. "Eject" in Windows Explorer does this (tested, also with the EPS
+attached). Other ways of removing a device, and other operating systems, were
+not tested. A tool should use `@give` and not rely on eject.
+
+From a script, the shell's "Eject" verb only works if the process stays alive
+for a few seconds afterwards; `InvokeVerb("Eject")` from a PowerShell process
+that exits at once did nothing.
 
 ## Complete sequence
 
@@ -228,14 +242,47 @@ that time.
 
 - During the handoff: the drive answers, but every command that needs the
   medium (read, write, read capacity, format, verify and so on) is refused
-  with NOT READY, medium not present. Not yet tested with a host.
+  with NOT READY, medium not present.
 - After `@give`: with `EnableUnitAttention = 1` the next command gets UNIT
-  ATTENTION, "medium may have changed", once. The host is expected to
-  re-read the disk. Whether an Ensoniq sampler does that by itself has not
-  been tested.
+  ATTENTION, "medium may have changed", once. With `EnableUnitAttention = 0`
+  the host is told nothing; its next command simply works.
 - `@take` does not ask the host. If the host is in the middle of loading or
   saving, it is the same as pulling the disk out. Take the media only while
   the host is idle.
+
+### Seen with a classic Ensoniq EPS
+
+From the two reports of 2026-11-28 in
+[06-field-reports.md](06-field-reports.md). OS: a modified release based on
+2.49, and one boot with stock 2.49. Other Ensoniq models were not tried.
+
+The EPS starts every disk operation from its panel or over MIDI with TEST
+UNIT READY. It handles a refusal there well. It does **not** handle a
+refusal of a READ(10): when the board answers a read with CHECK CONDITION
+and no data, the EPS never takes the status byte, and the bus hangs until
+the board's watchdog resets it 14 seconds later. Everything below follows
+from that.
+
+| Situation | What happens |
+|---|---|
+| Sampler idle, media taken, then load, save or directory read | TEST UNIT READY is refused, display `DISK DRIVE NOT READY`, nothing is read. The sampler keeps working. (Load and directory read tested; save not tested.) |
+| After `@give` | The next disk operation works at once. The display keeps `DISK DRIVE NOT READY` until then. |
+| Content changed on the PC | The EPS keeps its directory in memory. It shows the change after the directory is read again; no restart, no reselecting of the device. |
+| Content changed on the sampler (save) | Visible on the PC after the next `@take`. |
+| `@take` during a load | The next read is refused and the bus hangs for 14 s. The EPS gives up after 5.6 s with `DISK NOT RESPONDING` and keeps working; after `@give` the load works. |
+| Sampler switched on while the media is taken | Its first disk command is a READ(10) without TEST UNIT READY. The bus hangs, the EPS stays at `ENSONIQ EPS` and does not try again after `@give`. It has to be switched off and on with the media back. |
+| `EnableUnitAttention = 1` | The same hang at every boot, because the unit attention after power-on is also a CHECK CONDITION on that first read. The EPS shows `PLEASE INSERT DISK`. This happens without any handoff. **Use `EnableUnitAttention = 0`.** |
+
+Pauses between commands, from the logs: inside one operation the EPS leaves
+at most 16 ms between commands. Between operations (directory read, then
+the load itself) there were pauses of 0.3 to 0.8 s, each followed by a new
+TEST UNIT READY. While booting it pauses for up to 4.1 s between reads,
+with no TEST UNIT READY.
+
+Not tried: a save while the media is taken, `@take` during a save, take and
+give with the stock OS, EPS-16 Plus, ASR-10. In the refusal test the image
+was not checksummed before and after; the log shows that no read reached
+the board.
 
 ## Reference implementation
 

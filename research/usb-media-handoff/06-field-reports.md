@@ -48,15 +48,17 @@ the reports are the record and the other files are the current summary.
 | 7 Eject on the PC | | |
 | 8 Ten rounds | | |
 | 9 Take during a load (optional) | | |
-| 10 Without unit attention (optional) | | |
+| 10 With unit attention (optional) | | |
 
 ### Answers to the open questions (04-app-integration.md, "Not known yet")
 
-1. Sampler refuses load and save while taken:
-2. What the sampler needs after give to see a change:
-3. With or without EnableUnitAttention:
-4. Raw access with a real Ensoniq image through the drive letter:
-5. Existing raw-disk code of the tool works unchanged:
+- <the question's number and what was seen>
+
+For a sampler model that has not been reported yet, also:
+
+- Sampler refuses load and save while taken:
+- What the sampler needs after give to see a change:
+- With or without EnableUnitAttention:
 
 ### From the tool's side
 
@@ -83,4 +85,99 @@ the reports are the record and the other files are the current summary.
 
 ## Reports
 
-None yet.
+## 2026-11-28: classic Ensoniq EPS boots and loads from the handoff image once unit attention is off
+
+- **Who**: Claude Code session working on the Ensoniq Remote app (Flutter) and the Ensoniq mod OS
+- **Firmware**: `FW Version: 2026.11.24-release 2026-11-28T02:12:46 git:48fce31-dirty`
+- **Board**: ZuluSCSI Mini RP2040, USB to a Windows 11 PC, termination on (DIP), powered by USB
+- **SCSI host**: Ensoniq EPS (classic, keyboard, SP-1 SCSI), modified OS release 10 (based on OS 2.49) booted from the image
+- **PC**: Windows 11; Python scripts with pyserial (no app integration yet); disk images edited with epsjs on a local copy, changed 64 kB chunks written to `\\.\F:`
+- **Card setup**: `ZP0_handoff_test.img` overwritten (over USB) with a 96 MiB Ensoniq disk (OS + 3 instruments + a bank); `HD1_test.img`, a copy with another label, as a fixed disk on ID 1. `zuluscsi.ini`: `USBMediaHandoff = 1`, **`EnableUnitAttention = 0`**, `Debug = 1`
+
+### Results
+
+| Test (05-sampler-test.md) | Result | What was seen |
+|---|---|---|
+| 0 Board state | pass | `@LUN lun=0 id=0 owner=scsi sectors=196608 ro=0`, `@OK status luns=1` |
+| 1 Normal use | **fail with `EnableUnitAttention = 1`**, pass with 0 | See below. With 0: boots (scans ID 0 and 1, reads blocks 1-5, loads the OS), loads instruments |
+| 2 Refusal while taken | pass (by log, no checksum) | LOAD sent by MIDI while taken: the EPS sends TEST UNIT READY, gets `CHECK_CONDITION, sense code 0x02, asc 0x00003A00`, then REQUEST SENSE; display `DISK DRIVE NOT READY`; no READ reached the board. Same for a directory refresh. The EPS kept answering MIDI |
+| 3 Give back, no change | pass | Works at once: the next disk access (TEST UNIT READY, READs) succeeds; the display keeps `DISK DRIVE NOT READY` from the refused attempt until the next action |
+| 4 Change from the PC | pass | Entry added on the PC (6 chunks, take..give 1.7 s); after `@give` the modified OS's directory refresh + LOAD of the new entry: `FILE LOADED`. The EPS caches its directory, so it needs that refresh (as with any image change) |
+| 5 Change from the sampler | not run | |
+| 6 Sampler started while taken | not run | |
+| 7 Eject on the PC | not run | |
+| 8 Ten rounds | not run | |
+| 9 Take during a load | not run | |
+| 10 Without unit attention | run instead of 1 | The only setting that boots |
+
+**Boot failure with `EnableUnitAttention = 1`** (`reports/2026-11-28-eps-boot3.log`): after power-on the EPS sends REQUEST SENSE (answered GOOD, 16 bytes), then READ(10) of block 2. The board answers `STATUS: 2 CHECK_CONDITION, sense code 0x06, asc 0x00002901` (power-on unit attention), and the EPS never acknowledges the status byte. 14 s later: `WATCHDOG TIMEOUT, attempting bus reset`, `scsiDev.phase: 6` (STATUS). The EPS retries 27 s later with the same result and shows `PLEASE INSERT DISK`. With `EnableUnitAttention = 0` the EPS selects without ATN, so `scsi.c` drops the unit attention, and it boots (`reports/2026-11-28-eps-boot4.log`).
+
+Observation: a CHECK CONDITION on TEST UNIT READY is taken fine by the same host (test 2); the hang was on a READ. Interpretation: the EPS's boot code checks readiness with TEST UNIT READY and does not expect CHECK CONDITION on a READ.
+
+### Answers to the open questions (04-app-integration.md, "Not known yet")
+
+1. Sampler refuses load and save while taken: load yes (`DISK DRIVE NOT READY`, nothing read); save not tried.
+2. What the sampler needs after give to see a change: a directory re-read (the modified OS's DISK REFRESH; on a stock OS, reselecting the directory). No restart, no device reselect.
+3. With or without EnableUnitAttention: **without**. With it the classic EPS does not boot.
+4. Raw access with a real Ensoniq image through the drive letter: works (read and write of the whole 96 MiB disk, checksum equal; partial writes). Windows showed no format prompt during the session (screen checked once).
+5. Existing raw-disk code of the tool works unchanged: not yet; neither the app's disk package nor epsjs accepts `\\.\F:` (they take `\\.\PhysicalDriveN`, which needs administrator rights). A small change.
+
+### From the tool's side
+
+- Board and disk found by USB ID and serial number (`tools/find_device.py`): COM4, F:.
+- `@take` to media visible (`IOCTL_DISK_GET_LENGTH_INFO` opened with `GENERIC_READ`; with no access rights the length stayed 0): 0.44 to 0.77 s.
+- Whole disk: write 160 s (630 kB/s), read 124 s (810 kB/s).
+- No `@ERR` and no `@EVENT` seen.
+
+### Wrong or missing in the notes
+
+- 04-app-integration.md and 05-sampler-test.md recommend `EnableUnitAttention = 1`: seen instead, it stops the classic EPS's boot. For Ensoniq hosts the recommendation should be 0 (the tool refreshes the sampler's directory itself).
+- 04-app-integration.md, "Finding the board", step 6: polling the length works only when the volume is opened with read access (no access rights: length 0 even with media).
+
+### Wishes for the firmware
+
+- None needed so far. Possibly: a way to keep the media-change unit attention for hosts that want it while dropping the power-on one.
+
+### Not tried
+
+- Saves from the sampler, a take during a load or save, ten rounds, eject on the PC, starting the sampler while taken, the stock OS 2.49, other Ensoniq models (EPS-16 Plus, ASR-10).
+
+### Attachments
+
+- reports/2026-11-28-eps-boot3.log (unit attention on: the hang), reports/2026-11-28-eps-boot4.log (off: boot)
+- reports/2026-11-28-eps-ztest1.log (refresh while taken and after give), -ztest2.log (change from the PC, load), -ztest3.log (load while taken)
+- reports/2026-11-28-eps-zuluscsi-before.ini
+
+## 2026-11-28: classic EPS, the remaining tests (5 to 9, stock OS)
+
+- **Who**: the same Claude Code session as the report above
+- **Firmware**, **Board**, **PC**, **Card setup**: as above (`EnableUnitAttention = 0`, `Debug = 1`)
+- **SCSI host**: Ensoniq EPS (classic), modified OS release 10; one boot with the stock OS 2.49
+
+### Results
+
+| Test (05-sampler-test.md) | Result | What was seen |
+|---|---|---|
+| 5 Change from the sampler | pass | SAVE INSTRUMENT from the panel keys (`DELETE OLD VERSION ?` answered yes, `SAVING  HARP 1`, `DISK COMMAND COMPLETED`, 13 s). Then `@take`, the first 8 MiB read over USB: three changed 64 kB areas, the file system check passes, the saved file has the original's size |
+| 6 Sampler started while taken | **fail (recoverable)** | The EPS's first command after power-on is REQUEST SENSE, then READ(10) of block 2 (no TEST UNIT READY first). It is refused (`Command 0x28 refused on ID 0, media is handed to USB`, CHECK CONDITION 02/3A00), the EPS never takes the status byte, `WATCHDOG TIMEOUT` 14 s later. The EPS stays at `ENSONIQ EPS` (photo `reports/2026-11-28-eps-ztest6-given.jpg`) and does not retry after `@give`. A power cycle with the media back boots normally |
+| 7 Eject on the PC | pass | Shell "Eject" verb of F:: `@EVENT give id=0 source=usb-eject`, `@OK give id=0`. `Shell.Application ... InvokeVerb("Eject")` from a PowerShell process that exits at once did nothing; calling the verb object's `DoIt()` and keeping the process alive for a few seconds did |
+| 8 Ten rounds | pass | Each round on the PC: erase entry 3, put another instrument there, rename it; 6 chunks written, take..give 1.5 to 2.4 s. After `@give` the EPS's directory refresh shows the new name in its directory, and the load ends with `FILE LOADED`, disk error 0. 10 of 10; no `@ERR`, `@EVENT`, `forced=1` or watchdog |
+| 9 Take during a load | pass, with a bus hang | `@take` 0.7 s into a 1 s load. The next READ(10) is refused with CHECK CONDITION, the EPS does not take the status byte (as in test 6), watchdog 14 s later. The EPS gives up by itself after 5.6 s (`DISK NOT RESPONDING`, its load reports a disk error) and keeps working; after `@give` the same load works at once |
+| Stock OS 2.49 | boots | Entry 0 replaced on the PC (3 chunks), power cycle: boots (`FILE 1  HARP`). Its SysEx is off by default, so take/give was not tried with it |
+
+### Findings
+
+- Observation: this host takes CHECK CONDITION after TEST UNIT READY (tests 2, 3 of the report above) but not after READ(10) (boot with unit attention, tests 6 and 9). Interpretation: its SCSI driver expects a READ to go to the data phase; a CHECK CONDITION there leaves the bus waiting until the board's watchdog.
+- So the handoff is safe for this host only when `@take` comes while the sampler is idle (the operating system sends TEST UNIT READY before each disk operation). The tool must not take the media during a load or save, and the sampler must not be started while the media is taken.
+
+### Wishes for the firmware
+
+- For hosts like this one: when a READ or WRITE arrives while the media is taken, something the host survives instead of CHECK CONDITION (for example BUSY status, or the data phase with a disconnect), or an ini option for it. Not needed for normal use with a tool that takes only while the sampler is idle.
+
+### Not tried
+
+- Saves while taken, a take during a save, take/give with the stock OS, the EPS-16 Plus and the ASR-10.
+
+### Attachments
+
+- reports/2026-11-28-eps-ztest5.log (save from the sampler), -ztest8.log (ten rounds), -ztest7b.log (eject), -ztest9.log (take during a load), -ztest6.log and -ztest6-given.jpg (started while taken), -boot_stock.log

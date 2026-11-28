@@ -14,7 +14,12 @@ read that next. Findings go into [06-field-reports.md](06-field-reports.md).
 - A **prototype** firmware for ZuluSCSI RP2040 boards, on the branch
   `feature/usb-media-handoff`. It is not part of any official release.
 - Tested over USB on one ZuluSCSI Mini RP2040 with Windows 11: reads, writes,
-  take, give, eject. **Never yet used with a SCSI host attached.**
+  take, give, eject.
+- Tested with one SCSI host, a classic Ensoniq EPS, on 2026-11-28 (the two
+  reports in [06-field-reports.md](06-field-reports.md)): boot, load, save,
+  refusal while taken, changes in both directions, ten edit rounds. It works
+  under the conditions in "Rules that protect the data". Other Ensoniq
+  models were not tried.
 - Each statement below is marked when it comes from reading the source or is
   a guess, and not from a test.
 
@@ -51,12 +56,16 @@ this was written, so correct the last column where it is wrong.
 | How the PC reaches it | USB disk, raw sectors | over the network | USB disk, raw sectors |
 | Access while the SCSI host has the disk | possible, nothing prevents it | image is detached first (assumed) | **not possible**, the USB disk has no media |
 | Step before and after access | none | detach / attach (assumed) | `@take` / `@give` on the serial port |
-| SCSI host is told the disk changed | no | on attach (assumed) | yes, as a media change |
+| SCSI host is told the disk changed | no | on attach (assumed) | only with `EnableUnitAttention = 1`, which an Ensoniq EPS cannot use; so in practice no |
 
 In practice: the sector access should be the code path used for SCSI2SD V6
 (a raw USB disk), and the take and give steps sit where detach and attach sit
-for PiSCSI. That the SCSI2SD V6 path works unchanged on this disk is an
-expectation, not a test result.
+for PiSCSI.
+
+Reported from the tool's side: the raw-disk code of the app's disk package
+and of epsjs takes `\\.\PhysicalDriveN`, which needs administrator rights.
+It does not yet accept a drive letter path (`\\.\F:`), which does not. That
+is the one change the sector access needs.
 
 ## What has to be in place on the board
 
@@ -73,8 +82,14 @@ tell the user what is missing.
   ```ini
   [SCSI]
   USBMediaHandoff = 1
-  EnableUnitAttention = 1
+  EnableUnitAttention = 0
   ```
+
+  `EnableUnitAttention` must be 0 for an Ensoniq EPS (or absent, with no
+  system preset that turns it on): with 1 the sampler does not boot from
+  the board. The tool cannot read this setting. If the user reports that
+  the sampler shows `PLEASE INSERT DISK` at power-on, this is the first
+  thing to check.
 
 - The image:
   - a removable type, chosen by the first two letters of the file name:
@@ -165,8 +180,10 @@ terms of a backend with open, read, write and close:
 5. `@take`. Keep `sectors` and `ro` from the reply.
 6. Wait for the media: poll `IOCTL_DISK_GET_LENGTH_INFO` on the drive letter
    until it reports `sectors` × 512 bytes. In the tests this took under 3
-   seconds. Without media the volume can still be opened, and the length is
-   0; so check the length, not whether the open succeeds.
+   seconds (0.44 to 0.77 s in the EPS session). Without media the volume can
+   still be opened, and the length is 0; so check the length, not whether
+   the open succeeds. Open the volume with **read access** for this: on a
+   handle with no access rights the length stays 0 even with media.
 7. Open the disk for raw access.
 
 **Read and write**: whole sectors, see the next section.
@@ -199,42 +216,55 @@ What the tests did, all without administrator rights:
 Things to know:
 
 - This works because Windows finds no file system it recognises on the disk.
-  The test image held a number pattern, not an Ensoniq file system. An
-  Ensoniq disk is expected to behave the same, since Windows does not know
-  that format. **Not tested with a real Ensoniq image; please report.**
+  Tested with the number pattern image and with a real Ensoniq disk (whole
+  96 MiB written and read back, checksum equal; partial writes of 64 kB
+  pieces).
 - If sector 0 of an image ever looked like a PC partition table, the drive
   letter would map to the first partition instead of the whole disk. Not
   tested. `\\.\PhysicalDriveN` always means the whole disk.
 - Windows may pop up "You need to format the disk in drive F:". It must be
-  declined. The tool cannot suppress it; warn the user once.
+  declined. The tool cannot suppress it; warn the user once. It did not
+  appear in the session with the Ensoniq image (screen checked once).
 - No volume lock or dismount was needed in the tests. If writes are refused
   on some system, `FSCTL_LOCK_VOLUME` is the first thing to try (untested).
 - Speed is that of USB full speed: about 750 kB/s reading, 660 kB/s writing.
   A whole Zip image takes over two minutes each way. Read and write only the
-  sectors that are needed.
+  sectors that are needed. In the EPS session an edit that changed six 64 kB
+  pieces took 1.5 to 2.4 s from take to give.
 
 ## Rules that protect the data
 
 1. **Take only while the SCSI host is idle.** `@take` does not ask the host.
    If the host is loading or saving, it is the same as pulling the disk out
-   of the drive. The tool cannot see what the host is doing, so ask the user.
-2. **Give back promptly.** The host has no disk between take and give. Do the
+   of the drive. On an Ensoniq EPS it is worse than that: the refused read
+   hangs the SCSI bus for 14 seconds (see
+   [03-pc-tool-protocol.md](03-pc-tool-protocol.md), "Seen with a classic
+   Ensoniq EPS"). A load survived this; a save was not tried and would leave
+   a half-written file. A tool that also talks to the sampler (MIDI) should
+   wait for its own load or save to finish before it takes. Otherwise ask
+   the user.
+2. **Never leave the media taken while the sampler is switched on or
+   restarted.** An EPS that starts without the media hangs at `ENSONIQ EPS`
+   and does not recover when the media comes back; it has to be switched off
+   and on again. If the tool finds `owner=usb` at start-up, give the media
+   back before telling the user anything else.
+3. **Give back promptly.** The host has no disk between take and give. Do the
    work in one go; do not hold the media while waiting for user input.
-3. **Flush and close the disk before `@give`.** Anything the operating system
+4. **Flush and close the disk before `@give`.** Anything the operating system
    has not sent by then never arrives.
-4. **A write that succeeded can still fail later.** The firmware acknowledges
+5. **A write that succeeded can still fail later.** The firmware acknowledges
    a write when it is in its buffer and writes it to the card up to 20 ms
    afterwards. If the card rejects it, a later write fails, or `@give`
    answers `@ERR give ... reason=write-failed` and the media stays with the
    PC. In both cases treat everything written since `@take` as doubtful:
    write it again, verify by reading back, then `@give` again.
-5. **Do not cache across a give.** After `@give` the SCSI host may change the
+6. **Do not cache across a give.** After `@give` the SCSI host may change the
    disk. Whatever the tool read before must be read again after the next
    `@take`.
-6. **Always give back**, also when the tool fails halfway or the user
+7. **Always give back**, also when the tool fails halfway or the user
    cancels. If the tool dies with the media taken, the next start finds
    `owner=usb` in `@status` and should offer to give it back.
-7. **Do not power the board off between a write and `@give`.**
+8. **Do not power the board off between a write and `@give`.**
 
 ## When things go wrong
 
@@ -250,16 +280,28 @@ Things to know:
 | `@ERR give ... reason=write-failed` | Data did not reach the card; media is still with the PC | Write again and verify, or tell the user, then `@give` again |
 | Serial port disappears | Board unplugged or restarted | After a restart the media is with the SCSI host again; start over |
 
-None of the failure paths could be provoked in the bench tests, because no
-SD card access failed. They are implemented and were read through, not
-exercised.
+None of the failure paths could be provoked in the bench tests or in the EPS
+session, because no SD card access failed. They are implemented and were
+read through, not exercised.
+
+On the sampler's side (classic EPS, see the protocol file for the details):
+
+| What the user sees | What it means | What to do |
+|---|---|---|
+| `DISK DRIVE NOT READY` | The sampler tried the disk while the PC had it. Harmless | Give the media back; the next attempt works |
+| `DISK NOT RESPONDING`, sampler slow for some seconds | The media was taken during a load | Give the media back, wait 15 s, load again |
+| Stuck at `ENSONIQ EPS` after power-on | The sampler was started while the PC had the media | Give the media back, then switch the sampler off and on |
+| `PLEASE INSERT DISK` at every power-on | `EnableUnitAttention = 1` on the card | Set it to 0 |
 
 ## What to tell the user
 
-- Before take: "Make sure the sampler is not loading or saving. The disk will
-  be removed from it until the changes are written."
-- After give: whatever turns out to be needed on the sampler to see the
-  changes. **Not known yet**; see the next section.
+- Before take: "Make sure the sampler is not loading or saving, and do not
+  switch it on or off now. The disk will be removed from it until the
+  changes are written."
+- After give, classic EPS: the sampler has to read the directory again to
+  see the changes. The modified OS has a DISK REFRESH that the tool can
+  trigger itself; on the stock OS the user selects the directory again.
+  Nothing else is needed.
 - `reason=not-contiguous`: "The image file is fragmented on the SD card.
   Copy it to a freshly formatted card."
 - `reason=disabled`: "USBMediaHandoff = 1 is missing in zuluscsi.ini, or the
@@ -267,23 +309,38 @@ exercised.
   FD)."
 - `ro=1`: the image file is read-only on the card; writes will fail.
 
+## What the sampler test answered
+
+The questions this file used to list as open, with the answers for a
+classic EPS from [06-field-reports.md](06-field-reports.md). The procedure
+is in [05-sampler-test.md](05-sampler-test.md).
+
+1. Does the sampler refuse to load and save while the media is taken?
+   Load and directory read: yes, `DISK DRIVE NOT READY`, nothing is read.
+   Save: not tried.
+2. What does the sampler need after `@give` to see changed content? A
+   directory re-read. No restart, no reselecting of the device.
+3. With or without `EnableUnitAttention`? Without. With it the EPS does not
+   boot.
+4. Does raw access through the drive letter work with a real Ensoniq image?
+   Yes.
+5. Does the tool's existing raw-disk code work unchanged? Not yet: it has
+   to accept a drive letter path.
+
 ## Not known yet
 
-These need the sampler. The procedure is in
-[05-sampler-test.md](05-sampler-test.md); the answers decide what the tool
-should do or say.
-
-1. Does the sampler refuse to load and save while the media is taken, and
-   what does it show?
-2. After `@give`, does the sampler see changed content by itself, after
-   re-reading the directory, after selecting the storage device again, or
-   only after a restart?
-3. Does the sampler cope with being told "disk changed" (the UNIT ATTENTION
-   that `EnableUnitAttention = 1` produces), or does it work better without
-   that setting?
-4. Does raw access through the drive letter work with a real Ensoniq image
-   as it did with the test pattern?
-5. Does the tool's existing raw-disk code work on this disk unchanged?
+1. A save on the sampler while the media is taken. Expected to be refused
+   like a load, because the EPS checks readiness first. Not tried.
+2. `@take` during a save. Expected: the same 14 s bus hang as during a
+   load, and a half-written file on the image.
+3. Take and give with the stock OS 2.49 (only its boot was tried).
+4. EPS-16 Plus, ASR-10 and other hosts. Whether they share the EPS's
+   problem with a refused read decides whether the three rules apply to
+   them.
+5. In the refusal test the image was not checksummed before and after.
+   The log shows no read or write reaching the board, which is the stronger
+   evidence, but the checksum comparison of test 2 is still worth doing
+   once.
 
 ## Before calling it done
 
@@ -295,7 +352,9 @@ should do or say.
 - [ ] It waits for the media by size, with a timeout
 - [ ] The disk handle is flushed and closed before `@give`
 - [ ] `@give` is sent on every exit path, including errors and cancel
-- [ ] A start with `owner=usb` is handled
+- [ ] A start with `owner=usb` is handled by giving the media back first
+- [ ] The tool does not take while a load or save it started itself is
+      still running
 - [ ] `forced=1`, `write-failed`, `revoke` and `io-error` are handled
 - [ ] A change made by the tool is visible on the sampler, and a change made
       on the sampler is visible in the tool after the next take
@@ -305,6 +364,6 @@ should do or say.
 
 Write what you find into [06-field-reports.md](06-field-reports.md), in this
 repository. The template is at the top of that file. Wanted in particular:
-the answers to "Not known yet", anything in these files that turned out to
+the items under "Not known yet", anything in these files that turned out to
 be wrong, and anything the firmware should do differently to make the tool
 simpler or safer.

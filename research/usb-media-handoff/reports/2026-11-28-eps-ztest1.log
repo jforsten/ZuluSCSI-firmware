@@ -1,0 +1,85 @@
+11:42:20 NOTE start: probe (b'EPSM', 10, 4261611064, 585), display |FILE 1  HARP          |
+11:42:20 NOTE --- take
+11:42:21 [117286ms] @OK take id=0 sectors=196608 ro=0
+11:42:22 NOTE DISK REFRESH while taken: status 0 after 0.19 s
+11:42:22 [118648ms] DBG ---- SELECTION: 0
+11:42:22 [118650ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+11:42:22 [118650ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00
+11:42:22 [118651ms] DBG ------ Device close tray on ID 0 ignored, media is handed to USB
+11:42:22 [118651ms] DBG ---- STATUS: 2 CHECK_CONDITION, sense code 0x02, asc 0x00003A00
+11:42:22 [118656ms] DBG ---- MESSAGE_IN
+11:42:22 [118657ms] DBG ------ IN: 0x00
+11:42:22 [118657ms] DBG -- BUS_FREE
+11:42:22 [118657ms] DBG ---- SELECTION: 0
+11:42:22 [118659ms] DBG ---- COMMAND: 0x03 (RequestSense)
+11:42:22 [118659ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x10 0x00
+11:42:22 [118660ms] DBG ---- DATA_IN
+11:42:22 [118662ms] DBG ---- Total IN: 16 OUT: 0 CHECKSUM: 19191
+11:42:22 [118662ms] DBG ---- STATUS: 0 GOOD
+11:42:22 [118670ms] DBG ---- MESSAGE_IN
+11:42:22 [118670ms] DBG ------ IN: 0x00
+11:42:22 [118670ms] DBG -- BUS_FREE
+11:42:24 NOTE after refresh while taken: probe (b'EPSM', 10, 4261611064, 585), display |FILE 1  HARP          |
+11:42:25 NOTE --- give
+11:42:25 [121848ms] DBG ------ Device close tray on ID 0
+11:42:25 [121848ms] @OK give id=0
+11:42:27 NOTE DISK REFRESH after give: status 0 after 0.22 s
+11:42:27 [123208ms] DBG -- BUS_BUSY
+11:42:27 [123208ms] DBG ---- SELECTION: 0
+11:42:27 [123210ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+11:42:27 [123210ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00
+11:42:27 [123211ms] DBG ---- STATUS: 0 GOOD
+11:42:27 [123216ms] DBG ---- MESSAGE_IN
+11:42:27 [123216ms] DBG ------ IN: 0x00
+11:42:27 [123216ms] DBG -- BUS_FREE
+11:42:27 [123217ms] DBG -- BUS_BUSY
+11:42:27 [123217ms] DBG ---- SELECTION: 0
+11:42:27 [123219ms] DBG ---- COMMAND: 0x28 (Read10)
+11:42:27 [123219ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01
+11:42:27 [123220ms] DBG ------ OUT: 0x00 0x00 0x01 0x00
+11:42:27 [123220ms] DBG ------ Read 1x512 starting at 1
+11:42:27 [123221ms] DBG ---- DATA_IN
+11:42:27 [123223ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 21436
+11:42:27 [123223ms] DBG ---- STATUS: 0 GOOD
+11:42:27 [123228ms] DBG ---- MESSAGE_IN
+11:42:27 [123228ms] DBG ------ IN: 0x00
+11:42:27 [123229ms] DBG -- BUS_FREE
+11:42:27 [123229ms] DBG -- BUS_BUSY
+11:42:27 [123229ms] DBG ---- SELECTION: 0
+11:42:27 [123231ms] DBG ---- COMMAND: 0x28 (Read10)
+11:42:27 [123231ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02
+11:42:27 [123232ms] DBG ------ OUT: 0x00 0x00 0x01 0x00
+11:42:27 [123232ms] DBG ------ Read 1x512 starting at 2
+11:42:27 [123233ms] DBG ---- DATA_IN
+11:42:27 [123233ms] DBG ------ Found 1 sectors in prefetch cache
+11:42:27 [123234ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 46494
+11:42:27 [123235ms] DBG ---- STATUS: 0 GOOD
+11:42:27 [123240ms] DBG ---- MESSAGE_IN
+11:42:27 [123240ms] DBG ------ IN: 0x00
+11:42:27 [123241ms] DBG -- BUS_FREE
+11:42:27 [123241ms] DBG -- BUS_BUSY
+11:42:27 [123241ms] DBG ---- SELECTION: 0
+11:42:27 [123243ms] DBG ---- COMMAND: 0x28 (Read10)
+11:42:27 [123243ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03
+11:42:27 [123244ms] DBG ------ OUT: 0x00 0x00 0x02 0x00
+11:42:27 [123244ms] DBG ------ Read 2x512 starting at 3
+11:42:27 [123245ms] DBG ---- DATA_IN
+11:42:27 [123245ms] DBG ------ Found 2 sectors in prefetch cache
+11:42:27 [123247ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 2768
+11:42:27 [123247ms] DBG ---- STATUS: 0 GOOD
+11:42:27 [123256ms] DBG ---- MESSAGE_IN
+11:42:27 [123256ms] DBG ------ IN: 0x00
+11:42:27 [123257ms] DBG -- BUS_FREE
+11:42:27 [123257ms] DBG -- BUS_BUSY
+11:42:27 [123257ms] DBG ---- SELECTION: 0
+11:42:27 [123259ms] DBG ---- COMMAND: 0x28 (Read10)
+11:42:27 [123259ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05
+11:42:27 [123260ms] DBG ------ OUT: 0x00 0x00 0x01 0x00
+11:42:27 [123260ms] DBG ------ Read 1x512 starting at 5
+11:42:27 [123261ms] DBG ---- DATA_IN
+11:42:27 [123262ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+11:42:27 [123263ms] DBG ---- STATUS: 0 GOOD
+11:42:27 [123268ms] DBG ---- MESSAGE_IN
+11:42:27 [123268ms] DBG ------ IN: 0x00
+11:42:27 [123268ms] DBG -- BUS_FREE
+11:42:29 NOTE after refresh after give: probe (b'EPSM', 10, 4261611064, 585), display |FILE 1  HARP          |

@@ -1,13 +1,34 @@
 # Test with the sampler
 
-The first test of the USB media handoff with a SCSI host attached. Everything
-so far was tested over USB only. This procedure answers the open questions in
-[04-app-integration.md](04-app-integration.md), "Not known yet", and checks
-the one safety property that could not be tested on the bench: that the
-sampler cannot read or write the image while the PC has it.
+The test of the USB media handoff with a SCSI host attached. It checks the
+one safety property that cannot be tested on the bench, that the sampler
+cannot read or write the image while the PC has it, and finds out what the
+sampler needs in order to see a change.
 
 Write the results into [06-field-reports.md](06-field-reports.md), using the
 test numbers below.
+
+## Results so far
+
+Run on 2026-11-28 with a classic Ensoniq EPS (two reports in
+[06-field-reports.md](06-field-reports.md)):
+
+| Test | Result on the classic EPS |
+|---|---|
+| 0 Board state | pass |
+| 1 Normal use | pass with `EnableUnitAttention = 0`; **the EPS does not boot with 1** |
+| 2 Refusal while taken | pass for load and directory read, judged from the log; no checksum taken, save not tried |
+| 3 Give back, no change | pass, works at once |
+| 4 Change from the PC | pass, after a directory re-read |
+| 5 Change from the sampler | pass |
+| 6 Sampler started while taken | **fail**: the EPS hangs at `ENSONIQ EPS` and needs a power cycle after `@give` |
+| 7 Eject on the PC | pass |
+| 8 Ten rounds | pass, 10 of 10 |
+| 9 Take during a load | the load fails, the SCSI bus hangs for 14 s, the EPS recovers by itself |
+| 10 Unit attention setting | 0 is the only setting that boots |
+
+Still worth running: test 2 with the checksums and with a save, tests 3 and
+4 with the stock OS, and everything on another sampler model.
 
 ## What you need
 
@@ -47,9 +68,13 @@ Do this with the card in a card reader.
    ```ini
    [SCSI]
    USBMediaHandoff = 1
-   EnableUnitAttention = 1
+   EnableUnitAttention = 0
    Debug = 1
    ```
+
+   `EnableUnitAttention = 0` is required for a classic EPS, which does not
+   boot with 1. For another host, start with 0 as well and try 1 in
+   test 10.
 
    `Debug = 1` logs every SCSI command, which is what shows how the sampler
    reacts. It slows the board down. If the sampler misbehaves already in
@@ -181,6 +206,9 @@ This answers what a user has to do after every edit.
 4. Console: `@give`. Note whether the sampler finds the disk now, and what
    it takes.
 
+A classic EPS fails this test: it hangs and has to be switched off and on
+after the `@give`. On that model there is no need to repeat it.
+
 ### 7. Give back by ejecting on the PC
 
 1. Console: `@take`.
@@ -202,18 +230,28 @@ Only with an image you can afford to lose, and not during a save.
 2. Console: `@take` while it loads.
 
 Expected: the load fails on the sampler as if the disk had been pulled out.
-The board keeps answering `@status`. After `@give` the sampler can use the
-disk again. Report whether the sampler recovered or had to be restarted.
+After `@give` the sampler can use the disk again. Report whether the sampler
+recovered or had to be restarted.
 
-### 10. Optional: without the media change message
+On a classic EPS the SCSI bus hangs for 14 seconds after the take (the log
+shows `WATCHDOG TIMEOUT, attempting bus reset`), and the board answers
+serial commands only after that.
 
-Set `EnableUnitAttention = 0`, power-cycle the board, and repeat tests 3 and
-4. Report which setting the sampler handles better.
+### 10. Optional: with the media change message
+
+Not on a classic EPS; it does not boot with this setting.
+
+Set `EnableUnitAttention = 1`, power-cycle the board, and repeat tests 1, 3
+and 4. Report which setting the sampler handles better.
 
 ## If something goes wrong
 
-- The board stops answering on the serial port: note the last log lines,
-  power-cycle it. After a restart the media is with the sampler.
+- The board stops answering on the serial port: wait 15 seconds first. If
+  the log then shows `WATCHDOG TIMEOUT`, the sampler left a command
+  unfinished and the board has recovered. Otherwise note the last log lines
+  and power-cycle it. After a restart the media is with the sampler.
+- The sampler hangs at its start-up display: give the media back, then
+  switch the sampler off and on.
 - The media is stuck with the PC (`owner=usb` in `@status`): `@give`. If it
   answers `@ERR give ... reason=write-failed`, send `@give` again; the second
   one hands the media back as it is.

@@ -1,0 +1,9 @@
+11:51:34 [670325ms] @OK take id=0 sectors=196608 ro=0
+11:52:00 NOTE powershell: eject sent 
+11:52:00 [680937ms] DBG ------ Device close tray on ID 0
+11:52:00 [680937ms] @EVENT give id=0 source=usb-eject
+11:52:00 [680938ms] @OK give id=0
+11:52:00 NOTE @OK give after eject: 25.89 s
+11:52:00 [696658ms] @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0
+11:52:00 [696658ms] @OK status luns=1
+11:52:01 NOTE after eject: refresh 0, EPS directory 1-3 ['HARP', ' HARP 1', 'ZULU R10'], display |FILE 3  ZULU R10      |

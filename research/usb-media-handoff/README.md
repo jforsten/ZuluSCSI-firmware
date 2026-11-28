@@ -6,8 +6,17 @@ The image is emulated as a removable drive, and the "disk" is in one place at
 a time: with the SCSI host, or with the PC.
 
 The firmware change lives on the branch `feature/usb-media-handoff` of this
-repository. It is a prototype. It has been tested over USB on one board; it
-has **not yet been used with a SCSI host**.
+repository. It is a prototype. It has been tested over USB on one board, and
+with one SCSI host: a classic Ensoniq EPS (2026-11-28, see
+[06-field-reports.md](06-field-reports.md)). With that sampler it works when
+three rules are kept:
+
+- `EnableUnitAttention = 0` in `zuluscsi.ini`. With 1 the EPS does not boot.
+- Take the media only while the sampler is idle.
+- Do not switch the sampler on while the PC has the media.
+
+The reason for all three is the same and is described in
+[03-pc-tool-protocol.md](03-pc-tool-protocol.md), "What the SCSI host sees".
 
 ## Where to start
 

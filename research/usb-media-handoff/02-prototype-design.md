@@ -29,8 +29,13 @@ ZuluSCSI are unaffected.
 ```ini
 [SCSI]
 USBMediaHandoff = 1
-EnableUnitAttention = 1   ; recommended, so the SCSI host is told about the media change
+EnableUnitAttention = 0
 ```
+
+`EnableUnitAttention = 1` would tell the SCSI host about the media change
+with a UNIT ATTENTION on its next command. A classic Ensoniq EPS does not
+boot with that setting (see "Test status", 2026-11-28 with the EPS), so 0 is
+the setting to use with it.
 
 An image takes part when all of these hold:
 
@@ -270,6 +275,11 @@ What is left, not done:
   removes the media regardless.
 - `@take` during a mounted, in-use disk on the SCSI host is the same as
   pulling a Zip disk out. The host should not be loading or saving.
+- A host that cannot take CHECK CONDITION as the answer to a read hangs the
+  bus when a read is refused, until the watchdog resets it after 14 s. The
+  classic Ensoniq EPS is such a host. It only sends a read without checking
+  readiness first when it boots or is in the middle of an operation, so the
+  media must not be taken then.
 - USB is full-speed (12 Mbit/s), so about 1 MB/s is the ceiling. Measured:
   about 755 kB/s reading and 660 kB/s writing. See "Transfer speed" above.
 - The handoff module is also linked into the bootloader image, because the
@@ -333,8 +343,9 @@ against that pattern. It is not an Ensoniq disk.
 
 2026-11-27:
 
-- Test SD card prepared (32 GB FAT32): `zuluscsi.ini` with the two settings
-  above, `ZP0_handoff_test.img` (SCSI ID 0, one contiguous extent, pattern
+- Test SD card prepared (32 GB FAT32): `zuluscsi.ini` with
+  `USBMediaHandoff = 1` and, at that time, `EnableUnitAttention = 1`,
+  `ZP0_handoff_test.img` (SCSI ID 0, one contiguous extent, pattern
   verified on the card) and the prototype firmware as an SD update file.
   The board it belongs to ran stock firmware 23.09.06 before.
 
@@ -420,5 +431,38 @@ against that pattern. It is not an Ensoniq disk.
 - USB side re-checked after the change: 4 MB written at 664 kB/s, `@give`
   and `@take`, whole image read back correct at 754 kB/s, eject from Windows
   gives the media back. No error events.
+
+2026-11-28, the same firmware with a classic Ensoniq EPS (SCSI ID 0 as a
+Zip drive holding a 96 MiB Ensoniq disk, a fixed disk on ID 1; modified OS
+based on 2.49; done by the session that develops the PC tool, reports and
+logs in [06-field-reports.md](06-field-reports.md)):
+
+- Test plan 8: the EPS boots from the image and loads and saves, with
+  `EnableUnitAttention = 0`. Also boots with the stock OS 2.49.
+- Test plan 9: with the media taken, a load and a directory read stop at
+  TEST UNIT READY (NOT READY, medium not present), the EPS shows `DISK DRIVE
+  NOT READY` and no read reaches the board. So the refusal added in the
+  02:12 build was exercised for READ(10) only in the two cases below.
+- Test plan 10: a change written from the PC is there after `@give` and a
+  directory re-read; ten rounds in a row without an error. A save from the
+  sampler is visible on the PC after the next `@take`.
+- Eject from Windows gives the media back to the EPS.
+- **The EPS cannot take CHECK CONDITION as the answer to a READ(10).** It
+  does not take the status byte, and the board waits in the status phase
+  until `WATCHDOG TIMEOUT, attempting bus reset` 14 s later. Seen three
+  times:
+  - at boot with `EnableUnitAttention = 1`, on the power-on unit attention.
+    This is stock behaviour and has nothing to do with the handoff;
+  - when the EPS is switched on while USB has the media (its first disk
+    command is a READ(10), refused by `scsiDiskRefuseMediaAccess()`). The
+    EPS does not try again after `@give`;
+  - when `@take` comes during a load. The EPS gives up after 5.6 s and
+    works again after `@give`.
+- Whole image over USB: written in 160 s (630 kB/s), read in 124 s
+  (810 kB/s). `@take` to media visible on Windows: 0.44 to 0.77 s.
+- No `@ERR` and no `@EVENT` other than the eject.
+- Not tested: a save while the media is taken, `@take` during a save, take
+  and give with the stock OS, test plan 11, other sampler models. The image
+  was not checksummed around the refusal test.
 
 Update this section as steps are verified.
