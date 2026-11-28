@@ -31,6 +31,7 @@ The reason for all three is the same and is described in
 | Understand why it is built this way | [01-findings.md](01-findings.md) |
 | Understand or change the firmware | [02-prototype-design.md](02-prototype-design.md) |
 | Install the firmware | [firmware/README.md](firmware/README.md) |
+| Use it on an RP2350 board (Pico 2, Blaster, Wide) | [07-rp2350-port.md](07-rp2350-port.md): not possible yet, and what it takes |
 
 ## Files
 
@@ -42,6 +43,7 @@ The reason for all three is the same and is described in
 | `04-app-integration.md` | What a disk tool has to build on top of that protocol |
 | `05-sampler-test.md` | Test procedure with a SCSI host attached |
 | `06-field-reports.md` | Findings from use outside the bench, added by whoever makes them |
+| `07-rp2350-port.md` | Why the handoff is compiled out on RP2350 boards, what their SD card library allows, and what is left to do. From reading code; nothing built or run |
 | `firmware/` | The tested firmware build |
 | `tools/handoff.py` | Send one command (`status`, `take`, `give`) and print the reply |
 | `tools/handoff_console.py` | Keep the serial port open, record the log to a file, send commands |
@@ -52,7 +54,7 @@ The tools need Python 3 with `pyserial`.
 
 ## Who maintains what
 
-- Files `01` to `05`, `firmware/` and `tools/` describe the firmware and are
+- Files `01` to `05`, `07`, `firmware/` and `tools/` describe the firmware and are
   kept in step with it. If one of them is wrong, say so in
   `06-field-reports.md` and leave the file as it is, so that the correction
   is checked against the firmware source before it is made.
