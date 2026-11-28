@@ -6,26 +6,36 @@ build does not depend on the `.pio` build folder.
 
 | File | Use | SHA-256 |
 |---|---|---|
-| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `af61cf20d0bf9bcff64c530f5ec2ff42c21459edc4feee977d2a3fbbc09e7cd6` |
-| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `7cbc657344d84a3d8c3ccdd1b900185ab13a683b3212eaf1086be17b20109e5c` |
+| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `ef3aefad51a02838bb475113d27bfa9b4d6b249c7c4b066467d124face10cf69` |
+| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `9208982d48ebebaecbeee1c75766e69d8efbe560b7efb39a74bc2526e0dda44b` |
 
-- Built 2026-11-28 02:12 from the source in the commit that carries these
+- Built 2026-11-28 14:52 from the source in the commit that carries these
   files. The firmware reports itself as
-  `2026.11.24-release 2026-11-28T02:12:46 git:48fce31-dirty`, because it was
-  built before that commit existed (`48fce31` is the commit before it).
-- The `.uf2` is the build installed on the test board and used for the
-  last tests dated 2026-11-28 in
-  [../02-prototype-design.md](../02-prototype-design.md). The `.bin` comes
-  from the same build but was not installed.
+  `2026.11.24-release 2026-11-28T14:52:00 git:b785dc2-dirty`, because it was
+  built before that commit existed. `b785dc2` was a local commit that was
+  redone before publishing, so that hash is not in the repository; go by
+  the build time.
+- The `.uf2` is the build installed on the test board. It has been checked
+  over USB only (see the last entry of "Test status" in
+  [../02-prototype-design.md](../02-prototype-design.md)); **what it adds
+  has not been run with a SCSI host yet.** The `.bin` comes from the same
+  build but was not installed.
+- The tests with the Ensoniq EPS in
+  [../06-field-reports.md](../06-field-reports.md) used the build before
+  this one (`2026-11-28T02:12:46 git:48fce31-dirty`). Its files are in the
+  history of this folder, in commit `25d685e`.
 - History of the builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has
     the media. Reads about 16% faster.
   - `48fce31`: buffers USB writes and writes them to the SD card from the
     main loop. Writes about 27% faster.
-  - this build: refuses SCSI commands that need the medium while USB has
-    it. **Earlier builds do not**, so they must not be used with a SCSI host
-    that might read or write during a handoff.
+  - built 02:12, in commit `25d685e`: refuses SCSI commands that need the
+    medium while USB has it. **Earlier builds do not**, so they must not be
+    used with a SCSI host that might read or write during a handoff.
+  - this build: `@take` waits until the SCSI host has sent the drive no
+    command for 0.5 s, and answers `@ERR take ... reason=scsi-busy` if that
+    does not happen within 5 s.
 
 ## Installing
 

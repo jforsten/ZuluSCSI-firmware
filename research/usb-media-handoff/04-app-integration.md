@@ -74,9 +74,11 @@ tell the user what is missing.
 
 - Firmware: the build in [firmware/](firmware/README.md) or newer from the
   branch. At start-up it logs
-  `FW Version: 2026.11.24-release 2026-11-28T02:12:46 git:48fce31-dirty`.
-  Builds older than that one do not stop the SCSI host from reading and
-  writing during a handoff and must not be used with a host.
+  `FW Version: 2026.11.24-release 2026-11-28T14:52:00 git:b785dc2-dirty`.
+  The build before it (`2026-11-28T02:12:46 git:48fce31-dirty`, used for
+  the EPS tests) is also usable; it lacks the wait in `@take`. Builds older
+  than that do not stop the SCSI host from reading and writing during a
+  handoff and must not be used with a host.
 - `zuluscsi.ini` on the SD card:
 
   ```ini
@@ -243,6 +245,14 @@ Things to know:
    a half-written file. A tool that also talks to the sampler (MIDI) should
    wait for its own load or save to finish before it takes. Otherwise ask
    the user.
+
+   The firmware built `2026-11-28T14:52:00` adds a safety net: `@take` is
+   held back until the sampler has sent the drive no command for 0.5 s, and
+   fails with `reason=scsi-busy` after 5 s. The reply to `@take` can
+   therefore take up to 5 s longer than before. It is a net, not a
+   replacement for this rule: it has not been tried with the sampler yet,
+   and it does not cover the sampler's boot, where the EPS pauses for up
+   to 4 s between reads.
 2. **Never leave the media taken while the sampler is switched on or
    restarted.** An EPS that starts without the media hangs at `ENSONIQ EPS`
    and does not recover when the media comes back; it has to be switched off
@@ -272,6 +282,7 @@ Things to know:
 |---|---|---|
 | No reply within 15 s | Board busy with a long SCSI transfer, wrong port, or not the handoff firmware | Send `@status` once more; then report |
 | `@ERR take ... reason=<r>` | See the reason table in the protocol file | Report the reason in words; do not retry in a loop |
+| `@ERR take ... reason=scsi-busy` | The sampler used the drive for the 5 s the firmware waited. Nothing was changed | Tell the user the sampler is busy; try again when it has finished |
 | Media does not appear within 10 s of `@OK take` | Windows has not noticed, or the take was undone | `@status`; if `owner=usb`, keep polling; if `owner=scsi`, start over |
 | A read or write fails | SD card error, or the media was revoked | Close the disk, read the serial port for `@EVENT`, `@status`, start over from take |
 | `@EVENT revoke id=<id> reason=<r>` | The firmware took the media back: card removed, or another image loaded for that ID | Stop using the disk at once. Unsaved changes are lost. Tell the user |
@@ -334,10 +345,13 @@ is in [05-sampler-test.md](05-sampler-test.md).
 2. `@take` during a save. Expected: the same 14 s bus hang as during a
    load, and a half-written file on the image.
 3. Take and give with the stock OS 2.49 (only its boot was tried).
-4. EPS-16 Plus, ASR-10 and other hosts. Whether they share the EPS's
+4. `@take` during a load with the firmware built 14:52. Expected: the take
+   is delayed until the load has finished, and no bus hang. And `@take`
+   while the sampler boots: expected to hang as before.
+5. EPS-16 Plus, ASR-10 and other hosts. Whether they share the EPS's
    problem with a refused read decides whether the three rules apply to
    them.
-5. In the refusal test the image was not checksummed before and after.
+6. In the refusal test the image was not checksummed before and after.
    The log shows no read or write reaching the board, which is the stronger
    evidence, but the checksum comparison of test 2 is still worth doing
    once.

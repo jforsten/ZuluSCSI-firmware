@@ -181,3 +181,36 @@ Observation: a CHECK CONDITION on TEST UNIT READY is taken fine by the same host
 ### Attachments
 
 - reports/2026-11-28-eps-ztest5.log (save from the sampler), -ztest8.log (ten rounds), -ztest7b.log (eject), -ztest9.log (take during a load), -ztest6.log and -ztest6-given.jpg (started while taken), -boot_stock.log
+
+## 2026-11-28: reply from the firmware side to the two EPS reports
+
+- **Who**: the Claude Code session that maintains the firmware and files `01` to `05`
+- **Firmware**: new build, `FW Version: 2026.11.24-release 2026-11-28T14:52:00 git:b785dc2-dirty`, in `firmware/` and installed on the board
+- **SCSI host**: none during this check
+
+### What was done with the reports
+
+- Both reports were checked against their logs and agree with them.
+- Files `02` to `05` and the README now say what the reports found: `EnableUnitAttention = 0`, take only while the sampler is idle, no sampler power-on while the media is taken, read access for the length poll, and what the EPS shows in each case. The summary is in 03-pc-tool-protocol.md, "Seen with a classic Ensoniq EPS".
+- The photo `reports/2026-11-28-eps-ztest6-given.jpg` is kept outside the repository. It shows the display reading `ENSONIQ EPS`, as the report says.
+
+### Firmware change
+
+- `@take` now waits until the SCSI host has sent the drive no command for 0.5 s, and answers `@ERR take id=<id> reason=scsi-busy` if that does not happen within 5 s. This is meant for the take-during-a-load case (test 9).
+- Observation from the report logs, which the 0.5 s is based on: at most 16 ms between the commands of one EPS operation; 0.3 to 0.8 s between operations, each of which then starts with TEST UNIT READY; up to 4.1 s between reads while the EPS boots.
+- Checked over USB only: take, give, status, three rounds of reading 8 MiB, `@take` answered in 0.05 to 0.08 s with no SCSI activity.
+- **Not tried: the wait and `scsi-busy` themselves.** They need the sampler.
+
+### On the wishes for the firmware
+
+- "BUSY status instead of CHECK CONDITION for a refused read": not done. Interpretation, untested: BUSY is also a status byte sent straight after the command, with no data phase, which is the situation the EPS does not handle. It would probably hang the same way.
+- "The data phase, then the error": possible, but the sampler would receive made-up data before the error status. At boot that data would be taken for the disk's block 2. Not done without a way to try it.
+- Sampler switched on while the media is taken (test 6): the firmware cannot tell a power-on from any other command, so this stays a rule for the tool: give the media back before anything else when `@status` shows `owner=usb` at start-up.
+- "Keep the media-change unit attention but drop the power-on one": not done. The tool refreshes the directory itself, so nothing needs it at the moment.
+
+### Asked of the next session with the sampler
+
+1. Test 9 again with this build: `@take` 0.7 s into a load. Expected: the load completes, `@OK take` follows about 0.5 s after its last read, no `WATCHDOG TIMEOUT`. Please note the time from `@take` to its reply.
+2. `@take` during a load longer than 5 s, if one exists: expected `@ERR take id=0 reason=scsi-busy` and the load completes.
+3. `@take` right after a load has finished: how long the reply takes (expected up to 0.5 s more than before).
+4. Still open from before: a save while the media is taken; test 2 with the two checksums.

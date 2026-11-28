@@ -46,6 +46,18 @@ extern bool g_sdcard_present;
 // After this long the give goes ahead even if USB is still busy.
 #define HANDOFF_GIVE_TIMEOUT_MS 5000
 
+// A take waits until the SCSI host has sent no command to the drive for this
+// long. A host that is in the middle of loading or saving sends its commands
+// in quick succession, and some hosts cannot cope with a read or write that
+// is refused in the middle of that: an Ensoniq EPS leaves the bus hanging
+// until the watchdog reset. The same host leaves at most 16 ms between the
+// commands of one operation, and starts the next operation with TEST UNIT
+// READY, where a refusal is handled.
+#define HANDOFF_TAKE_QUIET_MS 500
+
+// After this long without such a pause the take is given up.
+#define HANDOFF_TAKE_TIMEOUT_MS 5000
+
 // A serial command line is abandoned if its characters stop arriving.
 #define HANDOFF_LINE_TIMEOUT_MS 2000
 
@@ -112,8 +124,17 @@ struct handoff_lun_t
     // the USB START STOP callback.
     volatile handoff_request_t request;
     volatile handoff_source_t request_source;
+
+    // When the main loop first saw the waiting request, and which request
+    // that was. Only used by the main loop.
     uint32_t request_time_ms;
-    bool request_time_valid;
+    handoff_request_t request_timed;
+
+    // The SCSI host has a command to this drive in progress, and when the
+    // last one ended. Only used by the main loop.
+    bool scsi_active;
+    bool scsi_seen;
+    uint32_t last_scsi_ms;
 };
 
 static bool g_handoff_active;
@@ -434,7 +455,7 @@ static void revoke_lun(handoff_lun_t &lun, const char *reason)
 
     lun.usb_owns = false;
     lun.request = HANDOFF_REQ_NONE;
-    lun.request_time_valid = false;
+    lun.request_timed = HANDOFF_REQ_NONE;
     img.usb_hold = false;
 
     // The sectors this data was meant for no longer belong to the image USB
@@ -530,6 +551,17 @@ void usbHandoffInit()
            " LUN(s). Serial commands: @status, @take [id], @give [id]");
 }
 
+void usbHandoffScsiCommand(int scsi_id)
+{
+    if (!g_handoff_active) return;
+
+    handoff_lun_t *lun = find_lun(scsi_id);
+    if (lun)
+    {
+        lun->scsi_active = true;
+    }
+}
+
 void usbHandoffPoll()
 {
     if (!g_handoff_active) return;
@@ -567,31 +599,62 @@ void usbHandoffPoll()
             logmsg("@EVENT io-error id=", (int)lun.scsi_id, " count=", (int)lun.io_errors_reported);
         }
 
-        handoff_request_t request = lun.request;
-        if (request == HANDOFF_REQ_TAKE)
+        // This runs with the bus free, so a command noted by
+        // usbHandoffScsiCommand() has just ended.
+        if (lun.scsi_active)
         {
-            lun.request = HANDOFF_REQ_NONE;
-            lun.request_time_valid = false;
-            do_take(lun);
+            lun.scsi_active = false;
+            lun.scsi_seen = true;
+            lun.last_scsi_ms = millis();
         }
-        else if (request == HANDOFF_REQ_GIVE)
+
+        handoff_request_t request = lun.request;
+        if (request == HANDOFF_REQ_NONE)
+        {
+            lun.request_timed = HANDOFF_REQ_NONE;
+        }
+        else
         {
             uint32_t now = millis();
-            if (!lun.request_time_valid)
+            if (lun.request_timed != request)
             {
                 lun.request_time_ms = now;
-                lun.request_time_valid = true;
+                lun.request_timed = request;
             }
+            uint32_t waited = (uint32_t)(now - lun.request_time_ms);
 
-            bool quiet = !lun.usb_owns ||
-                         (uint32_t)(now - lun.last_io_ms) >= HANDOFF_GIVE_QUIET_MS;
-            bool timeout = (uint32_t)(now - lun.request_time_ms) >= HANDOFF_GIVE_TIMEOUT_MS;
-
-            if (quiet || timeout)
+            if (request == HANDOFF_REQ_TAKE)
             {
-                lun.request = HANDOFF_REQ_NONE;
-                lun.request_time_valid = false;
-                do_give(lun, !quiet);
+                // Only taking the media away from the SCSI host has to wait
+                // for it to pause. If it is away already, nothing changes
+                // for that host.
+                bool quiet = img.usb_hold || !lun.scsi_seen ||
+                             (uint32_t)(now - lun.last_scsi_ms) >= HANDOFF_TAKE_QUIET_MS;
+
+                if (quiet)
+                {
+                    lun.request = HANDOFF_REQ_NONE;
+                    lun.request_timed = HANDOFF_REQ_NONE;
+                    do_take(lun);
+                }
+                else if (waited >= HANDOFF_TAKE_TIMEOUT_MS)
+                {
+                    lun.request = HANDOFF_REQ_NONE;
+                    lun.request_timed = HANDOFF_REQ_NONE;
+                    logmsg("@ERR take id=", (int)lun.scsi_id, " reason=scsi-busy");
+                }
+            }
+            else
+            {
+                bool quiet = !lun.usb_owns ||
+                             (uint32_t)(now - lun.last_io_ms) >= HANDOFF_GIVE_QUIET_MS;
+
+                if (quiet || waited >= HANDOFF_GIVE_TIMEOUT_MS)
+                {
+                    lun.request = HANDOFF_REQ_NONE;
+                    lun.request_timed = HANDOFF_REQ_NONE;
+                    do_give(lun, !quiet);
+                }
             }
         }
     }
@@ -728,9 +791,10 @@ static void serial_execute(char *line)
     if (lun)
     {
         // Carried out by usbHandoffPoll() when the SCSI bus is free. A newer
-        // request replaces one that has not been carried out yet.
+        // request replaces one that has not been carried out yet, and its
+        // waiting time starts again.
         lun->request_source = HANDOFF_SRC_SERIAL;
-        lun->request_time_valid = false;
+        lun->request_timed = HANDOFF_REQ_NONE;
         lun->request = is_take ? HANDOFF_REQ_TAKE : HANDOFF_REQ_GIVE;
     }
 }

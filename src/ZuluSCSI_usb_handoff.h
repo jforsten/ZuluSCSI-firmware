@@ -45,6 +45,11 @@ void usbHandoffInit();
 // the SCSI bus is free.
 void usbHandoffPoll();
 
+// The SCSI host has a command to this SCSI ID in progress. Call from the
+// main loop while the bus is not free. A take waits for a pause in these
+// commands, so that it does not land in the middle of a load or save.
+void usbHandoffScsiCommand(int scsi_id);
+
 // Feed one character from the USB serial port. Returns true if the character
 // belonged to an '@' command line and must not be handled as a menu key.
 bool usbHandoffSerialInput(char c);
@@ -93,6 +98,7 @@ bool usbHandoffStartStop(uint8_t lun, bool start, bool load_eject);
 // not need their own #ifdefs.
 static inline void usbHandoffInit() {}
 static inline void usbHandoffPoll() {}
+static inline void usbHandoffScsiCommand(int scsi_id) { (void)scsi_id; }
 static inline bool usbHandoffSerialInput(char c) { (void)c; return false; }
 static inline void usbHandoffRevoke(int scsi_id) { (void)scsi_id; }
 static inline void usbHandoffRevokeAll() {}

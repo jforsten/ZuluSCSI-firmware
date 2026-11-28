@@ -24,7 +24,7 @@ Run on 2026-11-28 with a classic Ensoniq EPS (two reports in
 | 6 Sampler started while taken | **fail**: the EPS hangs at `ENSONIQ EPS` and needs a power cycle after `@give` |
 | 7 Eject on the PC | pass |
 | 8 Ten rounds | pass, 10 of 10 |
-| 9 Take during a load | the load fails, the SCSI bus hangs for 14 s, the EPS recovers by itself |
+| 9 Take during a load | firmware built 02:12: the load fails, the SCSI bus hangs for 14 s, the EPS recovers by itself. Firmware built 14:52: not run yet |
 | 10 Unit attention setting | 0 is the only setting that boots |
 
 Still worth running: test 2 with the checksums and with a save, tests 3 and
@@ -33,7 +33,7 @@ Still worth running: test 2 with the checksums and with a save, tests 3 and
 ## What you need
 
 - ZuluSCSI Mini RP2040 with the firmware from [firmware/](firmware/README.md)
-  (reports `git:48fce31-dirty`, built `2026-11-28T02:12:46`) or newer.
+  (reports `git:b785dc2-dirty`, built `2026-11-28T14:52:00`) or newer.
 - Its SD card with an Ensoniq disk image on it (see "Preparing the card").
 - The sampler, connected to the board's SCSI connector as for normal use.
 - A PC connected to the board's USB port **at the same time**.
@@ -233,9 +233,16 @@ Expected: the load fails on the sampler as if the disk had been pulled out.
 After `@give` the sampler can use the disk again. Report whether the sampler
 recovered or had to be restarted.
 
-On a classic EPS the SCSI bus hangs for 14 seconds after the take (the log
-shows `WATCHDOG TIMEOUT, attempting bus reset`), and the board answers
-serial commands only after that.
+On a classic EPS with the firmware built 02:12, the SCSI bus hangs for 14
+seconds after the take (the log shows `WATCHDOG TIMEOUT, attempting bus
+reset`), and the board answers serial commands only after that.
+
+With the firmware built 14:52 the take should wait instead. Expected: the
+load completes normally, `@OK take` arrives about half a second after its
+last read, and there is no watchdog line. With a load longer than 5 s:
+`@ERR take id=0 reason=scsi-busy`, and the media stays with the sampler.
+**This has not been run yet and is the next thing to test.** Note the time
+between sending `@take` and its reply.
 
 ### 10. Optional: with the media change message
 

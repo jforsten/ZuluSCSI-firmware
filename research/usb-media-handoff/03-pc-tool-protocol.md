@@ -95,6 +95,16 @@ exactly one participating drive.
 - `ro=1` means the image is read-only; writes over USB will fail.
 - `unavailable=<reason>` means `@take` would fail for that reason.
 
+`@take` waits for a pause in the SCSI host's commands to that drive: it is
+carried out when the host has sent the drive nothing for 0.5 s. A host that
+is loading or saving sends its commands in quick succession, so the take
+does not land in the middle of that. If no such pause comes within 5 s, the
+answer is `@ERR take id=<id> reason=scsi-busy` and the media stays with the
+SCSI host. This is in the firmware built `2026-11-28T14:52:00` and later;
+the build before it took the media at once. With an idle host the reply
+came in under 0.1 s. The waiting and `scsi-busy` have not been seen yet:
+they need a SCSI host that is busy.
+
 Both commands can be repeated safely: `@take` when USB already has the media
 and `@give` when the SCSI host already has it both answer `@OK`.
 
@@ -124,6 +134,7 @@ information only and does not start with `@`.
 | `no-image` | No image is open for that ID, or it is not a removable-media type |
 | `sector-size` | The image does not use 512 byte sectors |
 | `not-contiguous` | The image file is fragmented on the SD card (or is a ROM, copy-on-write or gapped image) |
+| `scsi-busy` | Only for `@take`: the SCSI host kept sending commands to the drive for 5 s. It is loading or saving, or it polls the drive more often than every 0.5 s. The media stays with the SCSI host. Try again when the host is idle. |
 | `write-failed` | Only for `@give`: some data written since `@take` did not reach the SD card. **The media stays with USB.** Write the data again, or send `@give` again to hand the media back as it is. |
 
 ### Unsolicited lines
@@ -145,6 +156,8 @@ These can arrive at any time and are not replies to a command:
   reply came within a second in the tests. During a long SCSI transfer on
   another drive it can take as long as that transfer. Use a timeout of 15
   seconds or more.
+- `@take` waits until the SCSI host has sent the drive no command for
+  500 ms, at most 5 s. With an idle host it is immediate.
 - `@give` waits until USB has done no read or write for 300 ms, at most 5 s.
 - `@status` answered in about 0.3 s while a USB read was running.
 
@@ -222,7 +235,9 @@ that exits at once did nothing.
    1200 baud).
 2. Send `@status`. Check that the drive is listed and not `unavailable`.
 3. Send `@take`. Wait for `@OK take` and note `sectors` and `ro`. On `@ERR`,
-   stop and report the reason.
+   stop and report the reason. `reason=scsi-busy` means the SCSI host is
+   using the drive; nothing was changed, and the take can be tried again
+   later.
 4. Wait until the disk reports media, then open it raw.
 5. Read and write sectors.
 6. Flush and close the disk.
@@ -248,7 +263,9 @@ that time.
   the host is told nothing; its next command simply works.
 - `@take` does not ask the host. If the host is in the middle of loading or
   saving, it is the same as pulling the disk out. Take the media only while
-  the host is idle.
+  the host is idle. The firmware helps by waiting for a 0.5 s pause in the
+  host's commands (see "Commands and replies"), but a host can pause for
+  longer than that in the middle of something: the EPS does while it boots.
 
 ### Seen with a classic Ensoniq EPS
 
@@ -269,7 +286,8 @@ from that.
 | After `@give` | The next disk operation works at once. The display keeps `DISK DRIVE NOT READY` until then. |
 | Content changed on the PC | The EPS keeps its directory in memory. It shows the change after the directory is read again; no restart, no reselecting of the device. |
 | Content changed on the sampler (save) | Visible on the PC after the next `@take`. |
-| `@take` during a load | The next read is refused and the bus hangs for 14 s. The EPS gives up after 5.6 s with `DISK NOT RESPONDING` and keeps working; after `@give` the load works. |
+| `@take` during a load, firmware built 02:12 | The next read is refused and the bus hangs for 14 s. The EPS gives up after 5.6 s with `DISK NOT RESPONDING` and keeps working; after `@give` the load works. |
+| `@take` during a load, firmware built 14:52 | Expected: the take waits until the load has finished. **Not yet tested with the sampler.** |
 | Sampler switched on while the media is taken | Its first disk command is a READ(10) without TEST UNIT READY. The bus hangs, the EPS stays at `ENSONIQ EPS` and does not try again after `@give`. It has to be switched off and on with the media back. |
 | `EnableUnitAttention = 1` | The same hang at every boot, because the unit attention after power-on is also a CHECK CONDITION on that first read. The EPS shows `PLEASE INSERT DISK`. This happens without any handoff. **Use `EnableUnitAttention = 0`.** |
 
@@ -277,7 +295,9 @@ Pauses between commands, from the logs: inside one operation the EPS leaves
 at most 16 ms between commands. Between operations (directory read, then
 the load itself) there were pauses of 0.3 to 0.8 s, each followed by a new
 TEST UNIT READY. While booting it pauses for up to 4.1 s between reads,
-with no TEST UNIT READY.
+with no TEST UNIT READY. The 0.5 s that `@take` waits for is chosen from
+these numbers: it covers an operation in progress, and it does not cover
+the boot.
 
 Not tried: a save while the media is taken, `@take` during a save, take and
 give with the stock OS, EPS-16 Plus, ASR-10. In the refusal test the image

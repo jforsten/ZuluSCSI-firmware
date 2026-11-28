@@ -2527,6 +2527,11 @@ extern "C" void zuluscsi_main_loop(void)
     {
       usbHandoffPoll();
     }
+    else if (scsiDev.target != NULL)
+    {
+      // A take waits for a pause in the commands to that drive
+      usbHandoffScsiCommand(scsiDev.target->targetId);
+    }
 
     // Save log periodically during status phase if there are new messages.
     // In debug mode, also save every 2 seconds if no SCSI requests come in.

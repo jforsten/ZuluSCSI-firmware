@@ -72,7 +72,9 @@ look for the `@` token.
 Requests are carried out between SCSI commands (bus free), so a reply can take
 as long as the current SCSI command. `@give` additionally waits until USB has
 done no read or write for 300 ms (at most 5 s, then it proceeds anyway and says
-so with `forced=1`).
+so with `forced=1`). `@take` waits until the SCSI host has sent the drive no
+command for 500 ms (at most 5 s, then it fails with `reason=scsi-busy`); see
+"Waiting for the SCSI host to pause".
 
 Unsolicited lines:
 
@@ -82,7 +84,8 @@ Unsolicited lines:
   USB because the image changed underneath (image switched, SD card removed).
 
 Reasons for `@ERR`: `disabled`, `no-such-lun`, `bad-id`, `no-image`,
-`not-contiguous`, `sector-size`, `no-card`.
+`not-contiguous`, `sector-size`, `no-card`, `scsi-busy` (take only),
+`write-failed` (give only).
 
 ### From the USB side
 
@@ -122,6 +125,38 @@ READ/WRITE BUFFER, LOG SENSE, the Iomega sense command; INQUIRY and REQUEST
 SENSE are answered earlier). The list names what is allowed, so a command
 nobody thought of is refused. This check was missing in the first three
 commits of the branch.
+
+### Waiting for the SCSI host to pause
+
+The refusal above keeps the data safe, but a host has to cope with being
+refused. The Ensoniq EPS does when the refused command is TEST UNIT READY,
+which starts each of its disk operations. It does not when a READ(10) is
+refused: it leaves the status byte untaken, and the bus hangs until the
+watchdog reset 14 s later. A take in the middle of a load produces exactly
+that.
+
+So a take is held back until the host has paused. The main loop calls
+`usbHandoffScsiCommand()` with the target's SCSI ID on every pass in which
+a command is in progress, and `usbHandoffPoll()`, which only runs with the
+bus free, turns that into the time the drive's last command ended. A take
+is carried out when that is at least `HANDOFF_TAKE_QUIET_MS` (500 ms) ago.
+If the host does not pause for `HANDOFF_TAKE_TIMEOUT_MS` (5 s), the take is
+dropped with `@ERR take ... reason=scsi-busy`.
+
+- Every command to that SCSI ID counts, not only reads and writes: a take
+  between a successful TEST UNIT READY and the read that follows it would
+  hang the bus just the same. Commands to other IDs do not count.
+- The 500 ms come from the EPS logs: at most 16 ms between the commands of
+  one operation, 0.3 to 0.8 s between operations (each then starting with
+  TEST UNIT READY).
+- Not covered: a host that pauses for longer in the middle of something.
+  The EPS does while booting (up to 4.1 s between reads, no TEST UNIT
+  READY). A take during its boot still hangs the bus.
+- A host that polls the drive more often than every 500 ms never lets a
+  take through. No such host has been tried; the times would have to
+  become settings for it.
+- A take that finds the media away from the SCSI host already (repeated
+  `@take`) does not wait.
 
 On the USB side the callbacks use a snapshot taken at `@take`: first SD
 sector, sector count, writable flag. They never touch the `ImageBackingStore`
@@ -255,7 +290,7 @@ What is left, not done:
 | File | Change |
 |---|---|
 | `src/ZuluSCSI_usb_handoff.{h,cpp}` | New. State, take/give/revoke, USB callback backends, write buffer, serial command parser. |
-| `src/ZuluSCSI.cpp` | Start the handoff after images are opened; poll at bus free; revoke on card removal. |
+| `src/ZuluSCSI.cpp` | Start the handoff after images are opened; poll at bus free; note commands in progress; revoke on card removal. |
 | `src/ZuluSCSI_disk.{h,cpp}` | `usb_hold` flag; guard in `scsiDiskCloseTray()`; revoke hooks; `scsiDiskRefuseMediaAccess()`. |
 | `lib/SCSI2SD/src/firmware/scsi.c`, `disk.h` | Call `scsiDiskRefuseMediaAccess()` before the device command handlers. |
 | `src/ZuluSCSI_settings.cpp`, `zuluscsi.ini` | `USBMediaHandoff` setting. |
@@ -279,7 +314,9 @@ What is left, not done:
   bus when a read is refused, until the watchdog resets it after 14 s. The
   classic Ensoniq EPS is such a host. It only sends a read without checking
   readiness first when it boots or is in the middle of an operation, so the
-  media must not be taken then.
+  media must not be taken then. The wait in `@take` is meant to keep a take
+  out of an operation; it does not help while the host boots, or when the
+  host is switched on with the media already taken.
 - USB is full-speed (12 Mbit/s), so about 1 MB/s is the ceiling. Measured:
   about 755 kB/s reading and 660 kB/s writing. See "Transfer speed" above.
 - The handoff module is also linked into the bootloader image, because the
@@ -464,5 +501,21 @@ logs in [06-field-reports.md](06-field-reports.md)):
 - Not tested: a save while the media is taken, `@take` during a save, take
   and give with the stock OS, test plan 11, other sampler models. The image
   was not checksummed around the refusal test.
+
+2026-11-28, firmware in which `@take` waits for the SCSI host to pause
+(built 14:52):
+
+- Builds for `ZuluSCSI_RP2040` (flash 443,920 bytes, static RAM 203,980
+  bytes) and for `ZuluSCSI_Pico_2`, where the feature is compiled out.
+- Installed through the USB bootloader. Reports
+  `2026-11-28T14:52:00 git:b785dc2-dirty`.
+- USB only, no SCSI command arriving during the check: `@status`, `@take`,
+  `@give` and their repeats answer as before. Three rounds of take, read
+  the first 8 MiB twice, give: same checksum every time, 811 kB/s. `@take`
+  answered in 0.05 to 0.08 s, `@give` in 0.33 s.
+- **Not tested: the wait itself and `reason=scsi-busy`.** Both need a SCSI
+  host that is using the drive. The first thing to run is test 9 of
+  [05-sampler-test.md](05-sampler-test.md), a take during a load: the load
+  should now complete and the take follow it, with no watchdog line.
 
 Update this section as steps are verified.
