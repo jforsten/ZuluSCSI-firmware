@@ -14,9 +14,11 @@ build does not depend on the `.pio` build folder.
   `2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`, because it was
   built before that commit existed (`43b6514` is the commit before it).
 - The `.uf2` is the build installed on the test board. It has been checked
-  over USB with the default settings only, **not with a SCSI host and not
-  with other values of the two new settings** (see the last entry of "Test
-  status" in [../02-prototype-design.md](../02-prototype-design.md)). The
+  over USB only, with the default settings, with values out of range and
+  with 2000 and 10000 ms; **the wait itself has not been tested with other
+  values than the defaults, and this build not with a SCSI host** (see the
+  last entry of "Test status" in
+  [../02-prototype-design.md](../02-prototype-design.md)). The
   build before it, in commit `43b6514`, is the last one tested with an
   Ensoniq EPS; with the default settings the two should behave alike. The
   `.bin` comes from the same build but was not installed.

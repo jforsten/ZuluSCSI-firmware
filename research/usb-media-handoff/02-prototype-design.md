@@ -610,8 +610,22 @@ in that session; the board's uptime and its behaviour identify the build.
   ends with `@OK status luns=1 take_quiet_ms=500 take_timeout_ms=5000`.
   Three rounds of take, read the first 8 MiB twice, give: same checksum
   every time, 811 kB/s; `@OK take` after 0.05 s, `@OK give` after 0.3 s.
-- **Not tested: any value other than the defaults**, a value outside the
-  range, a quiet time of 0, and this build with a SCSI host. The start-up
-  log line that states the two times was not looked at.
+- The card's `zuluscsi.ini` was then changed over USB, without taking the
+  card out: `s` and `y` on the serial console restart the board as a card
+  reader, the card appears as a drive, and ejecting that drive lets the
+  board start normally with the new settings. The handoff starts as usual
+  after that. The EPS was attached and idle; SCSI emulation does not run
+  while the board is a card reader.
+- `USBMediaHandoffQuietTime = 70000` and `USBMediaHandoffTakeTimeout = -1`:
+  each gives a log line (`... is outside 0 to 60000 ms, using 500`), and
+  `@status` shows the defaults.
+- `USBMediaHandoffQuietTime = 2000` and `USBMediaHandoffTakeTimeout =
+  10000`: the start-up log says `a take waits for 2000 ms without SCSI
+  commands to the drive, for at most 10000 ms`, and `@status` ends with
+  `take_quiet_ms=2000 take_timeout_ms=10000`. Three rounds of take, read,
+  give as above, same checksum; `@OK take` after 0.05 s with a silent host.
+- **Not tested: the wait itself with other values than the defaults**,
+  which needs a SCSI host that sends commands; a quiet time of 0; this
+  build with a SCSI host at all.
 
 Update this section as steps are verified.

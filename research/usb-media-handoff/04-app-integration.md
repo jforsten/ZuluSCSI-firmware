@@ -98,6 +98,14 @@ tell the user what is missing.
   `take_timeout_ms`) and should size its own wait for the `@take` reply
   from `take_timeout_ms`.
 
+  The ini can be changed without taking the card out. `s` and then `y` on
+  the serial console restart the board as a card reader: the SD card
+  appears as a drive (FAT32 here, on the letter the handoff drive had).
+  Ejecting that drive lets the board start normally with the changed
+  file. SCSI emulation does not run in between, so do this only while the
+  sampler is idle. Tried once with an idle EPS attached; whether the EPS
+  carries on afterwards without a restart is not confirmed yet.
+
   `EnableUnitAttention` must be 0 for an Ensoniq EPS (or absent, with no
   system preset that turns it on): with 1 the sampler does not boot from
   the board. The tool cannot read this setting. If the user reports that
