@@ -1,0 +1,8 @@
+15:16:39.568 SEND @status
+15:16:39.633 [1148755ms] @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0
+15:16:39.633 [1148755ms] @OK status luns=1
+15:16:39.633 NOTE @status -> @OK status luns=1 after 0.063 s (board 1148755 ms)
+15:18:51.282 SEND @status
+15:18:51.344 [1280487ms] @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0
+15:18:51.344 [1280487ms] @OK status luns=1
+15:18:51.344 NOTE @status -> @OK status luns=1 after 0.062 s (board 1280487 ms)

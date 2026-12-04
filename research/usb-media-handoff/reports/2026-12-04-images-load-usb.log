@@ -1,0 +1,72 @@
+# USB-side test of @images and @load, 2026-12-04, ZuluSCSI Mini RP2040.
+# Part 1 and 2: build 2026-12-04T18:28:58 git:9975bd6-dirty. Part 3: build 2026-12-04T19:12:35 git:356fbda.
+# Board log as received on the serial port; commands were sent in the order of the replies.
+
+## Part 1
+[312998ms] Control: loading 'RE4/test_classic_bank.img' on SCSI ID 4
+[312998ms] Switching to next image for id 4: RE4/test_classic_bank.img
+[313001ms] ---- Image file is read-only, writes disabled
+[313005ms] DBG ---- RE4/test_classic_bank.img: contiguous sectors 4218944-4227135 -- fast path available
+[313006ms] DBG ---- Image file is contiguous, SD card sectors 4218944 to 4227135
+[313006ms] ---- Configuring as removable drive
+[313007ms] ---- Read prefetch enabled: 8192 bytes
+[313008ms] Control: inserting media on SCSI ID 4
+[313008ms] DBG ------ Device close tray on ID 4
+[313009ms] @OK load id=4 n=1 size=4194304 ro=1 name=test_classic_bank.img
+[313651ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0 image=RE0_asr_link.img
+[313652ms] @LUN lun=1 id=4 owner=scsi sectors=8192 ro=1 scsi_rd_kbs=0 scsi_wr_kbs=0 image=test_classic_bank.img
+[313653ms] @OK status luns=2 take_quiet_ms=500 take_timeout_ms=5000
+[314289ms] @IMG id=4 n=1 size=4194304 ro=1 current=1 dir=0 name=test_classic_bank.img
+[314291ms] @IMG id=4 n=2 size=100968448 ro=1 current=0 dir=0 name=Syntaur Supersoniq.img
+[314291ms] @OK images id=4 count=2 folder=RE4
+[314920ms] Control: loading 'RE4/Syntaur Supersoniq.img' on SCSI ID 4
+[314921ms] Switching to next image for id 4: RE4/Syntaur Supersoniq.img
+[314924ms] ---- Image file is read-only, writes disabled
+[314944ms] DBG ---- RE4/Syntaur Supersoniq.img: contiguous sectors 4227136-4424383 -- fast path available
+[314945ms] DBG ---- Image file is contiguous, SD card sectors 4227136 to 4424339
+[314945ms] ---- Configuring as removable drive
+[314946ms] ---- Read prefetch enabled: 8192 bytes
+[314947ms] Control: inserting media on SCSI ID 4
+[314947ms] DBG ------ Device close tray on ID 4
+[314948ms] @OK load id=4 n=2 size=100968448 ro=1 name=Syntaur Supersoniq.img
+[315554ms] @IMG id=4 n=1 size=4194304 ro=1 current=0 dir=0 name=test_classic_bank.img
+[315556ms] @IMG id=4 n=2 size=100968448 ro=1 current=1 dir=0 name=Syntaur Supersoniq.img
+[315556ms] @OK images id=4 count=2 folder=RE4
+[316186ms] Control: loading 'RE4/test_classic_bank.img' on SCSI ID 4
+[316187ms] Switching to next image for id 4: RE4/test_classic_bank.img
+[316190ms] ---- Image file is read-only, writes disabled
+[316193ms] DBG ---- RE4/test_classic_bank.img: contiguous sectors 4218944-4227135 -- fast path available
+[316194ms] DBG ---- Image file is contiguous, SD card sectors 4218944 to 4227135
+[316194ms] ---- Configuring as removable drive
+[316195ms] ---- Read prefetch enabled: 8192 bytes
+[316196ms] Control: inserting media on SCSI ID 4
+[316196ms] DBG ------ Device close tray on ID 4
+[316197ms] @OK load id=4 n=1 size=4194304 ro=1 name=test_classic_bank.img
+[316804ms] @OK take id=4 sectors=8192 ro=1
+[317439ms] @ERR load id=4 reason=usb-owns
+[318087ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0 image=RE0_asr_link.img
+[318087ms] @LUN lun=1 id=4 owner=usb sectors=8192 ro=1 scsi_rd_kbs=0 scsi_wr_kbs=0 image=test_classic_bank.img
+[318088ms] @OK status luns=2 take_quiet_ms=500 take_timeout_ms=5000
+
+## Part 2 (lines starting with @ only)
+[489878ms] @OK give id=4
+[490490ms] @ERR load id=4 reason=no-such-image
+[491105ms] @ERR load id=4 reason=no-such-image
+[491790ms] @OK load id=4 n=2 size=100968448 ro=1 name=Syntaur Supersoniq.img
+[492399ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0 image=RE0_asr_link.img
+[492399ms] @LUN lun=1 id=4 owner=scsi sectors=197204 ro=1 scsi_rd_kbs=0 scsi_wr_kbs=0 image=Syntaur Supersoniq.img
+[492401ms] @OK status luns=2 take_quiet_ms=500 take_timeout_ms=5000
+
+## Part 3 (lines starting with @ only, after the start-up lines)
+[12949ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0 image=RE0_asr_link.img
+[12949ms] @LUN lun=1 id=4 owner=scsi sectors=197204 ro=1 scsi_rd_kbs=0 scsi_wr_kbs=0 image=Syntaur Supersoniq.img
+[12951ms] @OK status luns=2 take_quiet_ms=500 take_timeout_ms=5000
+[13597ms] @IMG id=4 n=1 size=4194304 ro=1 current=0 dir=0 name=test_classic_bank.img
+[13598ms] @IMG id=4 n=2 size=100968448 ro=1 current=1 dir=0 name=Syntaur Supersoniq.img
+[13599ms] @OK images id=4 count=2 folder=RE4
+[14247ms] @ERR unknown-command, use @status, @take [id], @give [id], @images <id> or @load <id> <n>|name=<file>
+[14903ms] @OK load id=4 n=1 size=4194304 ro=1 name=test_classic_bank.img
+[15577ms] @OK load id=4 n=2 size=100968448 ro=1 name=Syntaur Supersoniq.img
+[16202ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0 image=RE0_asr_link.img
+[16202ms] @LUN lun=1 id=4 owner=scsi sectors=197204 ro=1 scsi_rd_kbs=0 scsi_wr_kbs=0 image=Syntaur Supersoniq.img
+[16203ms] @OK status luns=2 take_quiet_ms=500 take_timeout_ms=5000

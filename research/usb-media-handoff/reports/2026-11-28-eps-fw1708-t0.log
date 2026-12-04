@@ -1,0 +1,14 @@
+20:24:08.775 SEND @status
+20:24:08.836 [1472386ms] @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0
+20:24:08.836 [1472386ms] @OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000
+20:24:08.836 NOTE @status -> @OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000 after 0.063 s (board 1472386 ms)
+20:24:09.556 SEND @status
+20:24:09.577 [1473153ms] @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0
+20:24:09.577 [1473154ms] @OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000
+20:24:09.577 NOTE @status -> @OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000 after 0.016 s (board 1473154 ms)
+20:24:09.577 NOTE RATES before: @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=0 scsi_wr_kbs=0
+20:35:18.751 SEND @status
+20:35:18.783 [2142374ms] @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=600 scsi_wr_kbs=119
+20:35:18.783 [2142375ms] @OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000
+20:35:18.783 NOTE @status -> @OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000 after 0.031 s (board 2142375 ms)
+20:35:18.783 NOTE RATES end: @LUN lun=0 id=0 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=600 scsi_wr_kbs=119

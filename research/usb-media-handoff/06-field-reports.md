@@ -1,0 +1,454 @@
+# Field reports
+
+What was found when the USB media handoff was used outside the bench tests:
+with the sampler, and from the disk tool. Anyone using the prototype adds to
+this file, including other development sessions working on the PC tool.
+
+The firmware notes (`01` to `05`) are corrected from what is written here, so
+the reports are the record and the other files are the current summary.
+
+## How to add a report
+
+- Add a new section at the **end** of this file, using the template below.
+  Do not edit earlier reports; if one turned out wrong, say so in a new one.
+- Keep observation and interpretation apart. "The display showed DISK NOT
+  READY" is an observation; "the sampler polls the drive" is an
+  interpretation. Both are welcome, marked as what they are.
+- Say what was **not** tried. An untested item that reads as tested is worse
+  than a gap.
+- Quote log lines and messages exactly. Put long logs in a file next to this
+  one, in a folder `reports/`, and link it.
+- If a statement in files `01` to `05` is wrong or missing, quote it with its
+  file name and say what was seen instead. Leave those files unchanged.
+- Do not commit or push in this repository unless its owner asks for it.
+
+## Template
+
+```markdown
+## YYYY-MM-DD: <one-line summary>
+
+- **Who**: <person, or which development session>
+- **Firmware**: <the "FW Version" line from the log>
+- **Board**: <e.g. ZuluSCSI Mini RP2040>
+- **SCSI host**: <sampler model, operating system version; or "none">
+- **PC**: <operating system; tool and version or commit>
+- **Card setup**: <image file name and size; zuluscsi.ini settings that differ from 05-sampler-test.md>
+
+### Results
+
+| Test (05-sampler-test.md) | Result | What was seen |
+|---|---|---|
+| 0 Board state | pass / fail / not run | |
+| 1 Normal use | | |
+| 2 Refusal while taken | | checksums: same / different |
+| 3 Give back, no change | | what the sampler needed |
+| 4 Change from the PC | | what the sampler needed to show it |
+| 5 Change from the sampler | | |
+| 6 Sampler started while taken | | |
+| 7 Eject on the PC | | |
+| 8 Ten rounds | | |
+| 9 Take during a load (optional) | | |
+| 10 With unit attention (optional) | | |
+
+### Answers to the open questions (04-app-integration.md, "Not known yet")
+
+- <the question's number and what was seen>
+
+For a sampler model that has not been reported yet, also:
+
+- Sampler refuses load and save while taken:
+- What the sampler needs after give to see a change:
+- With or without EnableUnitAttention:
+
+### From the tool's side
+
+- What was implemented, and how the board and disk are found:
+- Anything in the protocol that was awkward, ambiguous or missing:
+- Errors and events actually seen (`@ERR`, `@EVENT`), with the log lines:
+
+### Wrong or missing in the notes
+
+- <file>: "<quoted statement>" - seen instead: ...
+
+### Wishes for the firmware
+
+- ...
+
+### Not tried
+
+- ...
+
+### Attachments
+
+- reports/<file>
+```
+
+## Reports
+
+## 2026-11-28: classic Ensoniq EPS boots and loads from the handoff image once unit attention is off
+
+- **Who**: Claude Code session working on the Ensoniq Remote app (Flutter) and the Ensoniq mod OS
+- **Firmware**: `FW Version: 2026.11.24-release 2026-11-28T02:12:46 git:48fce31-dirty`
+- **Board**: ZuluSCSI Mini RP2040, USB to a Windows 11 PC, termination on (DIP), powered by USB
+- **SCSI host**: Ensoniq EPS (classic, keyboard, SP-1 SCSI), modified OS release 10 (based on OS 2.49) booted from the image
+- **PC**: Windows 11; Python scripts with pyserial (no app integration yet); disk images edited with epsjs on a local copy, changed 64 kB chunks written to `\\.\F:`
+- **Card setup**: `ZP0_handoff_test.img` overwritten (over USB) with a 96 MiB Ensoniq disk (OS + 3 instruments + a bank); `HD1_test.img`, a copy with another label, as a fixed disk on ID 1. `zuluscsi.ini`: `USBMediaHandoff = 1`, **`EnableUnitAttention = 0`**, `Debug = 1`
+
+### Results
+
+| Test (05-sampler-test.md) | Result | What was seen |
+|---|---|---|
+| 0 Board state | pass | `@LUN lun=0 id=0 owner=scsi sectors=196608 ro=0`, `@OK status luns=1` |
+| 1 Normal use | **fail with `EnableUnitAttention = 1`**, pass with 0 | See below. With 0: boots (scans ID 0 and 1, reads blocks 1-5, loads the OS), loads instruments |
+| 2 Refusal while taken | pass (by log, no checksum) | LOAD sent by MIDI while taken: the EPS sends TEST UNIT READY, gets `CHECK_CONDITION, sense code 0x02, asc 0x00003A00`, then REQUEST SENSE; display `DISK DRIVE NOT READY`; no READ reached the board. Same for a directory refresh. The EPS kept answering MIDI |
+| 3 Give back, no change | pass | Works at once: the next disk access (TEST UNIT READY, READs) succeeds; the display keeps `DISK DRIVE NOT READY` from the refused attempt until the next action |
+| 4 Change from the PC | pass | Entry added on the PC (6 chunks, take..give 1.7 s); after `@give` the modified OS's directory refresh + LOAD of the new entry: `FILE LOADED`. The EPS caches its directory, so it needs that refresh (as with any image change) |
+| 5 Change from the sampler | not run | |
+| 6 Sampler started while taken | not run | |
+| 7 Eject on the PC | not run | |
+| 8 Ten rounds | not run | |
+| 9 Take during a load | not run | |
+| 10 Without unit attention | run instead of 1 | The only setting that boots |
+
+**Boot failure with `EnableUnitAttention = 1`** (`reports/2026-11-28-eps-boot3.log`): after power-on the EPS sends REQUEST SENSE (answered GOOD, 16 bytes), then READ(10) of block 2. The board answers `STATUS: 2 CHECK_CONDITION, sense code 0x06, asc 0x00002901` (power-on unit attention), and the EPS never acknowledges the status byte. 14 s later: `WATCHDOG TIMEOUT, attempting bus reset`, `scsiDev.phase: 6` (STATUS). The EPS retries 27 s later with the same result and shows `PLEASE INSERT DISK`. With `EnableUnitAttention = 0` the EPS selects without ATN, so `scsi.c` drops the unit attention, and it boots (`reports/2026-11-28-eps-boot4.log`).
+
+Observation: a CHECK CONDITION on TEST UNIT READY is taken fine by the same host (test 2); the hang was on a READ. Interpretation: the EPS's boot code checks readiness with TEST UNIT READY and does not expect CHECK CONDITION on a READ.
+
+### Answers to the open questions (04-app-integration.md, "Not known yet")
+
+1. Sampler refuses load and save while taken: load yes (`DISK DRIVE NOT READY`, nothing read); save not tried.
+2. What the sampler needs after give to see a change: a directory re-read (the modified OS's DISK REFRESH; on a stock OS, reselecting the directory). No restart, no device reselect.
+3. With or without EnableUnitAttention: **without**. With it the classic EPS does not boot.
+4. Raw access with a real Ensoniq image through the drive letter: works (read and write of the whole 96 MiB disk, checksum equal; partial writes). Windows showed no format prompt during the session (screen checked once).
+5. Existing raw-disk code of the tool works unchanged: not yet; neither the app's disk package nor epsjs accepts `\\.\F:` (they take `\\.\PhysicalDriveN`, which needs administrator rights). A small change.
+
+### From the tool's side
+
+- Board and disk found by USB ID and serial number (`tools/find_device.py`): COM4, F:.
+- `@take` to media visible (`IOCTL_DISK_GET_LENGTH_INFO` opened with `GENERIC_READ`; with no access rights the length stayed 0): 0.44 to 0.77 s.
+- Whole disk: write 160 s (630 kB/s), read 124 s (810 kB/s).
+- No `@ERR` and no `@EVENT` seen.
+
+### Wrong or missing in the notes
+
+- 04-app-integration.md and 05-sampler-test.md recommend `EnableUnitAttention = 1`: seen instead, it stops the classic EPS's boot. For Ensoniq hosts the recommendation should be 0 (the tool refreshes the sampler's directory itself).
+- 04-app-integration.md, "Finding the board", step 6: polling the length works only when the volume is opened with read access (no access rights: length 0 even with media).
+
+### Wishes for the firmware
+
+- None needed so far. Possibly: a way to keep the media-change unit attention for hosts that want it while dropping the power-on one.
+
+### Not tried
+
+- Saves from the sampler, a take during a load or save, ten rounds, eject on the PC, starting the sampler while taken, the stock OS 2.49, other Ensoniq models (EPS-16 Plus, ASR-10).
+
+### Attachments
+
+- reports/2026-11-28-eps-boot3.log (unit attention on: the hang), reports/2026-11-28-eps-boot4.log (off: boot)
+- reports/2026-11-28-eps-ztest1.log (refresh while taken and after give), -ztest2.log (change from the PC, load), -ztest3.log (load while taken)
+- reports/2026-11-28-eps-zuluscsi-before.ini
+
+## 2026-11-28: classic EPS, the remaining tests (5 to 9, stock OS)
+
+- **Who**: the same Claude Code session as the report above
+- **Firmware**, **Board**, **PC**, **Card setup**: as above (`EnableUnitAttention = 0`, `Debug = 1`)
+- **SCSI host**: Ensoniq EPS (classic), modified OS release 10; one boot with the stock OS 2.49
+
+### Results
+
+| Test (05-sampler-test.md) | Result | What was seen |
+|---|---|---|
+| 5 Change from the sampler | pass | SAVE INSTRUMENT from the panel keys (`DELETE OLD VERSION ?` answered yes, `SAVING  HARP 1`, `DISK COMMAND COMPLETED`, 13 s). Then `@take`, the first 8 MiB read over USB: three changed 64 kB areas, the file system check passes, the saved file has the original's size |
+| 6 Sampler started while taken | **fail (recoverable)** | The EPS's first command after power-on is REQUEST SENSE, then READ(10) of block 2 (no TEST UNIT READY first). It is refused (`Command 0x28 refused on ID 0, media is handed to USB`, CHECK CONDITION 02/3A00), the EPS never takes the status byte, `WATCHDOG TIMEOUT` 14 s later. The EPS stays at `ENSONIQ EPS` (photo `reports/2026-11-28-eps-ztest6-given.jpg`) and does not retry after `@give`. A power cycle with the media back boots normally |
+| 7 Eject on the PC | pass | Shell "Eject" verb of F:: `@EVENT give id=0 source=usb-eject`, `@OK give id=0`. `Shell.Application ... InvokeVerb("Eject")` from a PowerShell process that exits at once did nothing; calling the verb object's `DoIt()` and keeping the process alive for a few seconds did |
+| 8 Ten rounds | pass | Each round on the PC: erase entry 3, put another instrument there, rename it; 6 chunks written, take..give 1.5 to 2.4 s. After `@give` the EPS's directory refresh shows the new name in its directory, and the load ends with `FILE LOADED`, disk error 0. 10 of 10; no `@ERR`, `@EVENT`, `forced=1` or watchdog |
+| 9 Take during a load | pass, with a bus hang | `@take` 0.7 s into a 1 s load. The next READ(10) is refused with CHECK CONDITION, the EPS does not take the status byte (as in test 6), watchdog 14 s later. The EPS gives up by itself after 5.6 s (`DISK NOT RESPONDING`, its load reports a disk error) and keeps working; after `@give` the same load works at once |
+| Stock OS 2.49 | boots | Entry 0 replaced on the PC (3 chunks), power cycle: boots (`FILE 1  HARP`). Its SysEx is off by default, so take/give was not tried with it |
+
+### Findings
+
+- Observation: this host takes CHECK CONDITION after TEST UNIT READY (tests 2, 3 of the report above) but not after READ(10) (boot with unit attention, tests 6 and 9). Interpretation: its SCSI driver expects a READ to go to the data phase; a CHECK CONDITION there leaves the bus waiting until the board's watchdog.
+- So the handoff is safe for this host only when `@take` comes while the sampler is idle (the operating system sends TEST UNIT READY before each disk operation). The tool must not take the media during a load or save, and the sampler must not be started while the media is taken.
+
+### Wishes for the firmware
+
+- For hosts like this one: when a READ or WRITE arrives while the media is taken, something the host survives instead of CHECK CONDITION (for example BUSY status, or the data phase with a disconnect), or an ini option for it. Not needed for normal use with a tool that takes only while the sampler is idle.
+
+### Not tried
+
+- Saves while taken, a take during a save, take/give with the stock OS, the EPS-16 Plus and the ASR-10.
+
+### Attachments
+
+- reports/2026-11-28-eps-ztest5.log (save from the sampler), -ztest8.log (ten rounds), -ztest7b.log (eject), -ztest9.log (take during a load), -ztest6.log and -ztest6-given.jpg (started while taken), -boot_stock.log
+
+## 2026-11-28: reply from the firmware side to the two EPS reports
+
+- **Who**: the Claude Code session that maintains the firmware and files `01` to `05`
+- **Firmware**: new build, `FW Version: 2026.11.24-release 2026-11-28T14:52:00 git:b785dc2-dirty`, in `firmware/` and installed on the board
+- **SCSI host**: none during this check
+
+### What was done with the reports
+
+- Both reports were checked against their logs and agree with them.
+- Files `02` to `05` and the README now say what the reports found: `EnableUnitAttention = 0`, take only while the sampler is idle, no sampler power-on while the media is taken, read access for the length poll, and what the EPS shows in each case. The summary is in 03-pc-tool-protocol.md, "Seen with a classic Ensoniq EPS".
+- The photo `reports/2026-11-28-eps-ztest6-given.jpg` is kept outside the repository. It shows the display reading `ENSONIQ EPS`, as the report says.
+
+### Firmware change
+
+- `@take` now waits until the SCSI host has sent the drive no command for 0.5 s, and answers `@ERR take id=<id> reason=scsi-busy` if that does not happen within 5 s. This is meant for the take-during-a-load case (test 9).
+- Observation from the report logs, which the 0.5 s is based on: at most 16 ms between the commands of one EPS operation; 0.3 to 0.8 s between operations, each of which then starts with TEST UNIT READY; up to 4.1 s between reads while the EPS boots.
+- Checked over USB only: take, give, status, three rounds of reading 8 MiB, `@take` answered in 0.05 to 0.08 s with no SCSI activity.
+- **Not tried: the wait and `scsi-busy` themselves.** They need the sampler.
+
+### On the wishes for the firmware
+
+- "BUSY status instead of CHECK CONDITION for a refused read": not done. Interpretation, untested: BUSY is also a status byte sent straight after the command, with no data phase, which is the situation the EPS does not handle. It would probably hang the same way.
+- "The data phase, then the error": possible, but the sampler would receive made-up data before the error status. At boot that data would be taken for the disk's block 2. Not done without a way to try it.
+- Sampler switched on while the media is taken (test 6): the firmware cannot tell a power-on from any other command, so this stays a rule for the tool: give the media back before anything else when `@status` shows `owner=usb` at start-up.
+- "Keep the media-change unit attention but drop the power-on one": not done. The tool refreshes the directory itself, so nothing needs it at the moment.
+
+### Asked of the next session with the sampler
+
+1. Test 9 again with this build: `@take` 0.7 s into a load. Expected: the load completes, `@OK take` follows about 0.5 s after its last read, no `WATCHDOG TIMEOUT`. Please note the time from `@take` to its reply.
+2. `@take` during a load longer than 5 s, if one exists: expected `@ERR take id=0 reason=scsi-busy` and the load completes.
+3. `@take` right after a load has finished: how long the reply takes (expected up to 0.5 s more than before).
+4. Still open from before: a save while the media is taken; test 2 with the two checksums.
+
+## 2026-11-28: classic EPS with the 14:52 build: the take waits for the load, scsi-busy during a save, no regressions
+
+- **Who**: the Claude Code session of the two EPS reports above (the Ensoniq Remote app's session), at the request of the firmware session
+- **Firmware**: the `FW Version` line was not seen: the board is powered over USB and did not restart during these tests, and it prints the line only when it starts. Indirect: at 15:16:39 its uptime was 1 148 755 ms, so it started at about 14:57:30, after the build time 14:52:00; its takes waited for a SCSI pause and answered `scsi-busy`, which the earlier build does not do
+- **Board**: as above (ZuluSCSI RP2040, USB serial E66234B51F225629, COM4, disk `\\.\F:`)
+- **SCSI host**: Ensoniq EPS (classic, 4X expander), modified OS release 11 (base 2.49), booted from the handoff image
+- **PC**: Windows 11. A Python script (pyserial) keeps the serial port open and logs every board line with the PC's time in ms from a reader thread, so nothing the board sends is missed while the EPS is driven; the EPS is driven over MIDI SysEx (the modified OS's LOAD, panel keys, GET DISPLAY, directory refresh); `epsjs check` and `epsjs get` for the file system and the saved file. The Ensoniq Remote app was not running
+- **Card setup**: as above: `ZP0_handoff_test.img` (196 608 sectors), `EnableUnitAttention = 0`, `Debug = 1`
+
+### Results
+
+Board times are the `[…ms]` of the board's log. "Bus free" is the board's `-- BUS_FREE` after a command.
+
+| Test (the firmware session's request) | Result | What was seen |
+|---|---|---|
+| 0 Board state | pass | `@LUN lun=0 id=0 owner=scsi sectors=196608 ro=0`. Build time: see Firmware above |
+| 1 Regression: boot, load, save | pass | Power cycle: the EPS booted OS release 11 from the image (`FILE 1  HARP`). LOAD entry 1 to button 1: `FILE LOADED` in 1.2 s. SAVE INSTRUMENT (`DELETE OLD VERSION ?` answered yes): `DISK COMMAND COMPLETED` after 15.2 s, 509 WRITE(10). No `WATCHDOG`, `refused`, `@ERR` or `@EVENT` line |
+| 2 Take 0.7 s into a load | **pass** | LOAD of HARP (491 blocks, 1.0 s). `@take` sent 0.70 s into it; the load ended normally (`FILE LOADED`, disk error 0); `@OK take` 0.813 s after the `@take`. Last command before the take: READ(10) at board 1 409 358 ms, bus free at 1 409 459 ms; `@OK take` at 1 409 959 ms, 500 ms after the bus was free. No `WATCHDOG`, no `refused`. After `@give` the EPS answered normally |
+| 3 Take right after a load / after a minute idle | pass | Right after the load's done message: `@OK take` 0.516 s after `@take` (bus free 1 437 542 ms, `@OK take` 1 438 043 ms). After 64 s idle: 0.016 s. Also 0.016 s after test 7's four minutes; 0.031 s when the media was already taken (repeat, test 6) |
+| 4 Take during a load longer than 5 s | pass, with a substitute | No single load on this EPS lasts 5 s: the largest classic instrument available, BOSENDORFER* (2011 blocks, put on the image for this), loads in 2.4 s; a bank load took 1.6 s. Substitute: four LOADs of BOSENDORFER* sent back to back from the PC (a DELETE of the button between them), 10.7 s in all, `@take` 0.7 s into the first: `@ERR take id=0 reason=scsi-busy` 5.03 s after the `@take`, all four loads `FILE LOADED`, disk error 0, no `WATCHDOG`. Between the loads the bus was free for at most 472 ms before the next TEST UNIT READY, just under the 500 ms |
+| 5 Take 1 s into a save | **pass** | Image copied first. SAVE INSTRUMENT of HARP 1 over entry 2; `@take` 1.0 s after `DELETE OLD VERSION ?` was answered: `@ERR take id=0 reason=scsi-busy` after 5.016 s, while the EPS was writing (WRITE(10) at board 1 830 737 ms and 1 830 750 ms around the reply). The save went on to the end. Afterwards the whole disk was read: `epsjs check` passes (FAT and used blocks OK), entry 2 has its size (469 blocks) and differs from before the save in one byte (offset 517 of the file). Interpretation: an ordinary save; the save of test 1 changed 644 bytes of a file the PC had written |
+| 6 Save while taken | pass | `@take` with the EPS idle, sha256 of the whole disk (196 608 sectors over USB): `376df258…bcb6bd869d`; SAVE INSTRUMENT on the EPS: `DELETE OLD VERSION ?` (from its directory in memory), answered yes, then `DISK DRIVE NOT READY` after 1.2 s. The board got 5 TEST UNIT READY and 5 REQUEST SENSE, no READ, no WRITE. sha256 again: the same. `@give` |
+| 7 Does the idle EPS poll? | no | 240 s idle with the media at the sampler: no command at all on the bus (`COMMAND` lines: 0). Also none in test 3's 64 s, nor while the media was taken in test 6 (about 5 min) except the save's own commands |
+
+Test 6 was run twice: in the first run the hash script had a wrong path and computed nothing; the save behaved the same (`DISK DRIVE NOT READY`, TEST UNIT READY and REQUEST SENSE only).
+
+The image was restored afterwards to its state after test 1 (BOSENDORFER* removed again; sha256 `f16a2dcd…a3f8e0c` checked over USB). The board was left with `owner=scsi`.
+
+### Corrections to the notes
+
+- The request to this session says the ztest5 log "shows one WRITE(10) lasting about 13 s". Observation: that log has a gap from board 414 675 ms to 429 470 ms with no lines, and all its lines carry the same PC time; my script of then did not read the serial port while it drove the save over MIDI, so the board's lines of the save were lost. Today's logs of complete saves: 507 one-sector and 2 two-sector WRITE(10) (t1), 485 and 2 (t5), each its own command, at most 16 ms from bus free to the next command.
+- 02-prototype-design.md ("up to 4.1 s between reads, no TEST UNIT READY") and 03-pc-tool-protocol.md ("While booting it pauses for up to 4.1 s between reads"): for ID 0 the pause is longer. Observation (t1, and the same in yesterday's boot4.log, 13 740 ms): after READ(10) of blocks 3 and 4 (bus free at 1 297 256 ms) the next command to ID 0 is READ(10) of block 1 at 1 310 977 ms, 13.7 s later. In between the log shows four `-- BUS_BUSY` / `-- BUS_FREE` pairs without a `SELECTION` line, 2.4 s apart; the 4.1 s is from the last of them to the read. Interpretation: the EPS tries other SCSI IDs while it boots, each unanswered selection taking about 2.4 s. Since only commands to ID 0 count for the take, the boot leaves ID 0 alone for 13.7 s; the conclusion of the notes stands (a take during the boot is not covered).
+- 03-pc-tool-protocol.md, the table row "`@take` during a load, firmware built 14:52 … Not yet tested with the sampler": tested, see test 2. The rows "Sampler idle, media taken, then … save" ("save not tested") and "Not tried: a save while the media is taken, `@take` during a save": tested, see tests 5 and 6.
+- 02/03 "0.3 to 0.8 s between operations": a PC tool that sends operations back to back can make that pause shorter. Observation (test 4): at most 472 ms of bus free before the next TEST UNIT READY. A take was then refused with `scsi-busy`, though a slightly longer pause would have let it through between two operations; the next operation would start with TEST UNIT READY and fail as `DISK DRIVE NOT READY` (interpretation from test 6, not tried this way).
+
+### Answers to the questions
+
+a. **Why the EPS does not take the status byte after a refused READ(10).** Observation: it takes CHECK CONDITION after TEST UNIT READY (tests 6 here and 2 above), but not after READ(10), both while booting (from its boot code) and during a load (from the operating system). Interpretation, not verified in the code: its driver expects a READ to continue with a DATA IN phase and waits for data; it does not handle the target going to STATUS straight after the command. As both the boot and the OS behave so, it is either the same driver code or the same assumption in both. Where the code lives (EPS ROM, the SCSI interface's ROM, or the OS) was not looked at.
+
+b. **Another answer for a read while the media is away.** Not tried. Interpretation: BUSY is a status byte straight after the command like CHECK CONDITION, so the same hang is expected. Dummy data then CHECK CONDITION: whether the EPS reads the status byte after a completed data phase is not known; nothing so far showed a READ with data and a bad status. If it ignores the status, the dummy data would be used: at boot as the disk's block 2 or the OS, in a load as instrument data. For a WRITE, data taken and dropped with an ignored error status would be lost without notice. With the 14:52 build the remaining exposure is the boot and a tool that does not wait for the sampler to be idle, so I would not add this without a way to test what the EPS does with the status.
+
+c. **EPS-16 Plus and ASR-10.** Not known; neither was tried with the ZuluSCSI. They run other operating systems with their own SCSI code, so the classic EPS's behaviour cannot be assumed for them.
+
+d. **Is 500 ms sound.** Observation from today's logs, from bus free to the next command to ID 0: inside a load at most 3 ms, inside a save at most 16 ms; the bank load (t4dry) had TEST UNIT READY between its groups of reads. Every operation started with TEST UNIT READY. The only longer pause without TEST UNIT READY was the boot (13.7 s, above). Between operations sent back to back from the PC: 0.3 to 0.47 s. 500 ms suits the EPS; the tool should still take only when the sampler is idle, as the back-to-back case shows.
+
+e. **Waiting up to 5 s for `@OK take`, `scsi-busy` as "sampler busy, try again".** Workable for the Ensoniq Remote app. It takes the media only between its own operations, after asking the modified OS whether the disk is idle, and waits up to 15 s for a reply from the board, so the 0.5 s wait fits. What it costs: a take right after sampler disk activity now takes about 0.5 s more (tests 2, 3); an idle take is unchanged (0.016 s). The app does not yet put `scsi-busy` in words or retry it; that is a change on its side.
+
+### Not tried
+
+- Seeing the `FW Version` line (the board was not restarted).
+- A single load longer than 5 s (none exists on this EPS's disks); test 4 used back-to-back loads instead.
+- A take during the boot, and the sampler switched on while the media is taken (not to be repeated).
+- The stock OS 2.49 with this build; the EPS-16 Plus and the ASR-10.
+- `tools/test_image.py hash`: the hashes in test 6 were made with my own script reading the whole disk (196 608 sectors, about 130 s each).
+
+### Attachments
+
+- reports/2026-11-28-eps-fw1452-t0.log (status), -t1.log (boot, load, save), -t2.log (take during a load), -t3.log (take after a load, after a minute idle), -t4dry.log (bank load and BOSENDORFER* load timed), -t4.log (back-to-back loads, scsi-busy), -t5.log (take during a save), -t6.log (save while taken, both runs, with the hashes), -t7.log (four minutes idle)
+
+## 2026-11-28: classic EPS with the 16:09 build: the @LUN rate fields agree with the Debug log
+
+- **Who**: the Claude Code session of the EPS reports above (the Ensoniq Remote app's session), at the request of the firmware session
+- **Firmware**: `FW Version: 2026.11.24-release 2026-11-28T16:09:48 git:8318f92-dirty`, as the firmware session reported it after the flash. The line itself was not seen here (the board did not restart during these tests); the `@LUN` lines carry `scsi_rd_kbs` and `scsi_wr_kbs`, which only this build sends
+- **Board**, **PC**, **Card setup**: as above (`EnableUnitAttention = 0`, `Debug = 1`, `ZP0_handoff_test.img`, 196 608 sectors)
+- **SCSI host**: Ensoniq EPS (classic), modified OS release 11
+
+### Results
+
+The rates from the Debug log: per READ(10) / WRITE(10) of the operation, its bytes and the time from the `------ Read NxM` / `------ Write NxM` line to the `---- STATUS` line that follows (board ms), summed; rate = bytes / time, 1 kB = 1000 bytes. Operations split as the firmware does (a pause of 0.5 s or more between commands). Scratch script `fwr.py`.
+
+| When | `@LUN` after it | From the Debug log, the same operation |
+|---|---|---|
+| Before anything (board restarted by the flash) | `scsi_rd_kbs=0 scsi_wr_kbs=0` | |
+| After a power cycle of the EPS (boot) | `scsi_rd_kbs=92 scsi_wr_kbs=0` | The boot's last operation, the OS read: 6 READ(10), 61 440 bytes in 661 ms = 93 kB/s (wall time 713 ms) |
+| After a LOAD of HARP (491 blocks, `FILE LOADED` in 1.15 s) | `scsi_rd_kbs=584 scsi_wr_kbs=0` | 14 READ(10), 265 728 bytes in 454 ms = 585 kB/s; the operation's wall time 966 ms (275 kB/s overall) |
+| After a SAVE INSTRUMENT of HARP over itself (`DISK COMMAND COMPLETED`, 15 s) | `scsi_rd_kbs=207 scsi_wr_kbs=126` | One operation of 1 040 commands, 13.2 s: 527 READ(10), 270 848 bytes in 1 369 ms = 198 kB/s; 509 WRITE(10) (507 of one sector, 2 of two), 261 632 bytes in 2 150 ms = 122 kB/s; 20-21 kB/s overall |
+| `@take` (owner=usb) | `scsi_rd_kbs=207 scsi_wr_kbs=126` | unchanged |
+| `@give` (owner=scsi) | `scsi_rd_kbs=207 scsi_wr_kbs=126` | unchanged |
+
+- The values agree with the log within 1 % for the reads of a load and of the boot, and within 4 % for the save. The log's figures are the lower ones where they differ. Interpretation: my time runs to the `---- STATUS` line, so it also holds the Debug output and the status phase, which the firmware does not count; that weighs more with short commands (the save's one-sector commands: about 2.6 ms each in the log for a read, 4.2 ms for a write).
+- Observation: a save reads about as many sectors as it writes (527 reads, 509 writes, mostly one sector each), so `scsi_rd_kbs` after a save is the rate of those small reads, as the firmware session's description says.
+- Observation: the boot's reads are slow (93 kB/s, against 585 kB/s for an OS load's reads of the same size class): the boot ROM's loader takes longer per command.
+- Between the load and the save there was a short operation (4 READ(10), 2 560 bytes; interpretation: the directory read of the SELECT DEVICE my script sends before the save); it did not show in `@LUN`, because the save's own reads replaced it.
+- No `WATCHDOG`, `refused`, `@ERR` or `@EVENT` line; the take answered in 0.05 s, the give at once.
+
+### Not tried
+
+- A load longer than one operation, a bank load, and the floppy; the ASR-10 and EPS-16 Plus.
+- Whether values reset when the board restarts was seen only as the 0 after the flash.
+
+### Attachments
+
+- reports/2026-11-28-eps-fw1609-boot.log (status before, the power cycle and boot, status after), -rates.log (load, save, take and give with `@status` after each)
+
+## 2026-11-28: classic EPS with the 17:08 build and a 2 s quiet time, 10 s take timeout: all five as expected
+
+- **Who**: the Claude Code session of the EPS reports above (the Ensoniq Remote app's session), at the request of the firmware session, with its owner's go-ahead
+- **Firmware**: `2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`, as the firmware session reported it. The `FW Version` line was not seen here (the board did not restart during these tests); every `@status` ended with `@OK status luns=1 take_quiet_ms=2000 take_timeout_ms=10000`
+- **Card setup**: as above (`EnableUnitAttention = 0`, `Debug = 1`, `ZP0_handoff_test.img`, 196 608 sectors), plus `USBMediaHandoffQuietTime = 2000` and `USBMediaHandoffTakeTimeout = 10000`
+- **SCSI host**, **PC**: as above (classic EPS, modified OS release 11; Python script with a serial reader thread, the EPS driven over MIDI SysEx; `epsjs check` and `epsjs get` for the file system and the files). The Ensoniq Remote app was not running
+
+### Results
+
+Board times are the `[…ms]` of the board's log; "bus free" is the board's `-- BUS_FREE` after the last command to ID 0 before the reply.
+
+| Test (the firmware session's request) | Result | What was seen |
+|---|---|---|
+| 1 A load after the board's restarts, no take | pass | Before: `@LUN … owner=scsi … scsi_rd_kbs=0 scsi_wr_kbs=0`; the EPS answered over MIDI and showed `FILE 1  HARP`. LOAD of HARP to button 1: `FILE LOADED` in 0.98 s, disk error 0. Then `scsi_rd_kbs=599`; from the Debug log: 8 READ(10), 253 952 bytes in 424 ms = 599 kB/s. The EPS carried on after the restarts with nothing done on its side |
+| 2 `@take` during a load | **pass** | `@take` 0.50 s into a LOAD of HARP (0.97 s, `FILE LOADED`, disk error 0). `@OK take` 2.469 s after the `@take`; bus free at 1 627 164 ms, `@OK take` at 1 629 164 ms: 2 000 ms after it (500 ms with the 14:52 defaults). No `WATCHDOG`. `@give`, then the EPS answered normally |
+| 3 `@take` at the start of a save | **pass** | SAVE INSTRUMENT of HARP 1 over entry 2, `@take` 0.5 s after `DELETE OLD VERSION ?` was answered: `@ERR take id=0 reason=scsi-busy` 10.110 s after the `@take` (board 1 655 819 ms), in the middle of the save. The save was one operation of 996 commands, 14.0 s (board 1 645 278 to about 1 659 270 ms: 505 READ(10), 487 WRITE(10)), and ran to its end; the display came back to `SAVE INSTRUMENT` |
+| 4 `@take` in the second half of a save | **pass** | The same save, `@take` 9.0 s after the confirm. The save's operation (996 commands, 13.4 s) ended at board 1 741 867 ms (bus free after its last command, a READ(10)); `@OK take` at 1 743 869 ms, 6.406 s after the `@take` and 2 002 ms after that bus free. `@give` 1.7 s later. Then the whole disk was read over USB: `epsjs check` passes (root directory, FAT entries, used blocks OK), the directory is as before the tests, entry 2 has its size (469 blocks) and differs from before the tests in one byte (offset 517 of the file, `C0` to `40`, as in test 5 of the 14:52 report); no other byte of the disk differs |
+| 5 Back-to-back loads, `@take` during the first | **pass** | LOADs of HARP sent back to back from the PC (a DELETE of the button before each, no disk access), `@take` 0.5 s into the first. Five loads (about 6.6 s in all): `@OK take` 8.141 s after the `@take`, 2 000 ms after the bus free of the last load. Ten loads: `@ERR take id=0 reason=scsi-busy` 10.032 s after the `@take`, during the ninth; the ninth and tenth loads completed (`FILE LOADED`, disk error 0). Between the loads the bus was free for 309-319 ms and 467-479 ms (two pauses per load, each ending in TEST UNIT READY), all under the 2 s, so no take went through between two loads |
+
+No `WATCHDOG`, `refused` or `@EVENT` line in any of the logs. After each test the EPS answered the OS probe and the display showed what it should.
+
+At the end the disk was put back to its state before the tests (the one changed 64 KiB chunk written over USB): sha256 `f16a2dcd…a3f8e0c`, the same as read before test 2. The board was left with `owner=scsi`; its last `@LUN`: `scsi_rd_kbs=600 scsi_wr_kbs=119`.
+
+### Observations
+
+- The quiet time is kept to the millisecond as the board counts it: 2 000, 2 002 and 2 000 ms from bus free to `@OK take` (tests 2, 4, 5). The timeout: 10.03 and 10.11 s on the PC from sending `@take` to the `@ERR`.
+- The pauses between back-to-back operations are the same as with the 14:52 build (at most 479 ms here, 472 ms then). With a 2 s quiet time they no longer let a take through between two operations; with 500 ms they did not either, by a margin of about 20 ms.
+- A take after a save works the same as after a load: the save's last command is a READ(10), and the take waits for the quiet time after it.
+
+### For the app (interpretation)
+
+- The Ensoniq Remote app waits 15 s for a board reply, so a 10 s timeout fits: the longest wait here was 10.11 s. It sizes nothing from `take_timeout_ms` yet, so a timeout of about 12 s or more is still not safe with it.
+- A 2 s quiet time adds 2 s to every take right after sampler disk activity (0.5 s with the defaults). The app retries a `scsi-busy` up to three times with 1 s between, so with a 10 s timeout a sampler that stays busy keeps the user waiting about 32 s before the app gives up (about 17 s with the defaults).
+
+### Not tried
+
+- Seeing the `FW Version` line (no board restart during the tests).
+- Quiet time 0, other values, values out of range, with the EPS.
+- The boot with these values; the stock OS 2.49; the EPS-16 Plus and the ASR-10.
+
+### Attachments
+
+- reports/2026-11-28-eps-fw1708-t0.log (`@status` before and at the end), -t1.log (load, no take), -t2.log (take during a load), -t3.log (take at the start of a save), -t4.log (take in the second half of a save), -t5a.log (five loads back to back), -t5b.log (ten loads back to back)
+
+## 2026-12-04: ASR-10 with the 19:12 build: @images and @load work, a load waits for the sampler's LOAD to end
+
+- **Who**: the Ensoniq app session. Sent to the firmware session as a message and added here by it, text unchanged apart from this header.
+- **Firmware**: `2026.11.24-release 2026-12-04T19:12:35 git:356fbda`
+- **Board**: ZuluSCSI Mini RP2040
+- **SCSI host**: Ensoniq ASR-10, mod OS release 20
+- **PC**: Windows 11; a small serial script, and the app's MIDI hardware probe opening COM4 itself
+- **Card setup**: ID 0 = `RE0_asr_link.img` (removable, the app's link disk, handoff LUN 0), ID 4 = folder `RE4` with `test_classic_bank.img` and `Syntaur Supersoniq.img`, both with the FAT read-only attribute (handoff LUN 1). `zuluscsi.ini` as in 05-sampler-test.md.
+
+Bench: ZuluSCSI on the ASR-10, alone on its bus. The ASR-10 was power-cycled once after the flashes, before the tests. The ASR-10 was driven over MIDI (mod SELECT DEVICE, DISK REFRESH, LOAD, SAVE INSTRUMENT).
+
+### Results
+
+| Test | Result |
+|---|---|
+| `@status`, `@images 4` | as documented: two `@LUN` lines with `image=`, two `@IMG` lines, `@OK images id=4 count=2 folder=RE4` |
+| `@load 4 name=test_classic_bank.img`, then SELECT DEVICE 4 + LOAD entry 4 (HARP, 491 blocks) to button 5 | loaded in place, 1.4 s; `FILE LOADED` |
+| `@load 4 1` / `@load 4 name=…` | `@OK load` in 60-300 ms with the bus idle |
+| `@load 4 n=1` | `@ERR load id=4 reason=bad-argument` (my mistake: the form is `@load 4 1`), as documented |
+| `@load` sent 300 ms into a 1.4 s LOAD from ID 4 | **waited**: `@OK load` 1606 ms after it was sent (1.95 s into the load), after the load's last command + the quiet time. The load finished normally (right instrument on the button, `FILE LOADED`). |
+| Next disk operation on ID 4 after an `@load`, **with** DISK REFRESH | the ASR-10 reads the new image's directory: LOAD of an entry that is a directory on the new image is refused (SysEx status 4) |
+| The same **without** DISK REFRESH | the same: refused. The mod OS's LOAD reads the directory itself first, so it saw the new image; no stale directory, no wrong blocks, no hang. (A load started from the ASR-10's own panel, without the mod's LOAD, was not tried.) |
+| SAVE INSTRUMENT with ID 4 (a read-only image) as the storage device | refused by the ASR-10 before any write (SysEx status 12, as with PiSCSI SCRM + protect: the WP bit of MODE SENSE); nothing written |
+| After the tests: SELECT DEVICE 0, LOAD from the link disk | fine |
+
+No problems with the firmware were seen. With `EnableUnitAttention = 0` the ASR-10 is told nothing at an image change; with the mod's LOAD it does not need to be.
+
+### Not tried
+
+- `scsi-busy` for `@load`. No load from ID 4 lasted past `take_timeout_ms`; these images have no bank or instrument big enough.
+- Whether the ASR-10 needs a power cycle to see a newly appearing ID 4: it was power-cycled before the tests. By its ROM (study, "PiSCSI link device.md"), the device setup (INQUIRY etc.) runs at each SELECT DEVICE / DISK REFRESH and at the boot scan, so a new ID should be found without one.
+- CD-ROM drives, bin/cue folders, prefix-mode images.
+
+### Attachments
+
+- None. No log files came with the report.
+
+### Note from the firmware side
+
+- The 60-300 ms for `@OK load` is from sending the command on the PC to its reply. The 11 and 28 ms in `02-prototype-design.md` are on the board's clock, from the start of the load to `@OK load`.
+- After the tests the board answered `@status` with ID 4 holding `test_classic_bank.img` and both drives `owner=scsi`.
+
+## 2026-12-04: Two handoff drives on Windows: each USB disk has its own serial number, so a search by the board's USB serial finds no disk
+
+- **Who**: the Ensoniq app session. Sent to the firmware session as a message and added here by it. The firmware session repeated the serial number check on the same PC; its part is marked.
+- **Firmware**: `2026.11.24-release 2026-12-04T19:12:35 git:356fbda`
+- **Board**: ZuluSCSI Mini RP2040
+- **SCSI host**: Ensoniq ASR-10, mod OS release 20
+- **PC**: Windows 11; the Ensoniq Remote app
+- **Card setup**: as in the report before this one: ID 0 = `RE0_asr_link.img` (handoff LUN 0), ID 4 = folder `RE4` (handoff LUN 1)
+
+Nothing to change in the firmware.
+
+### Observations (app session)
+
+- The board's USB serial (registry `USB\VID_2E8A&PID_10D7\<serial>`) is `E66234B51F225629`.
+- The disks' serials (`IOCTL_STORAGE_QUERY_PROPERTY`, also `Get-Disk` `SerialNumber`) are `E66234B51F225620` for LUN 0 and `E66234B51F225621` for LUN 1: the last character replaced by the LUN number. With only `RE0` on the card the disk's serial was the USB serial itself.
+- Drive letters were given anew: LUN 0 moved from F: to H:, LUN 1 got I:.
+- A PC tool that finds the board's USB disk by the exact USB serial finds nothing once a second removable drive is on the card. The Ensoniq app did exactly that: its link check said the USB disk was not there, and a take timed out waiting for the medium.
+- The app's fix: it matches all but the last character, keeps every letter of the board, and rescans when a letter is gone.
+
+### The app's tests on the ASR-10 the same day (app session, summary only)
+
+- `@load` + `@take 4` + `@give 4` to read a library image's root directory over USB: 1.2-1.5 s per image (the 4 MB and the 101 MB image). What was read is spelled out under "Interpretation" below.
+- An instrument loaded in place from ID 4 right after: 2.6 s for the whole app operation, including `@load` and the drive switch back to ID 0.
+- The link drive's handovers interleaved with ID 4's (6 put/erase rounds, 4 loads): all passed.
+
+### Checked by the firmware session (same PC, same board, sampler idle)
+
+- `Get-Disk`: disk 3 "ZuluSCSI RP2040" serial `E66234B51F225620`, disk 4 serial `E66234B51F225621`. The composite device is `USB\VID_2E8A&PID_10D7\E66234B51F225629`. So the observation holds.
+- The disks' device instance IDs carry the whole USB serial and the LUN number: `USBSTOR\DISK&VEN_ZULUSCSI&PROD_RP2040&REV_2.0\9&254732A3&0&E66234B51F225629&0` (H:) and `...E66234B51F225629&1` (I:). That is a second way to tie a disk to a board.
+- F: now belongs to another USB device on this PC ("Generic STORAGE DEVICE", no media).
+- `tools/find_device.py` had the same fault as the app: with the two drives it printed `no USB disk found; is USBMediaHandoff = 1 set and a removable image present?`. Corrected to accept a serial that differs in the last character, and to print the LUN number. It now prints:
+
+  ```
+  board E66234B51F225629: serial port COM4
+    disk H: LUN 0 (\\.\PhysicalDrive3, ZuluSCSI RP2040) no media
+    disk I: LUN 1 (\\.\PhysicalDrive4, ZuluSCSI RP2040) no media
+  ```
+
+- Statement corrected: `04-app-integration.md`, "Finding the board", said the disk's "serial number field holds the same USB serial number as the port". That is so with one handoff drive only.
+
+### Interpretation (firmware session)
+
+- LUN 0 is `lun=0` of the `@LUN` lines (ID 0 here) and LUN 1 is `lun=1` (ID 4): in the USB tests of this build, the disk that got media after `@take 4` was I:.
+- The 1.2-1.5 s per image is not a read of the whole image. Asked, the app session answered: each operation was `@load 4 name=...` (skipped the first time, the image was in the drive already), `@take 4`, the wait for Windows to show the medium, the app's root directory listing (a handful of 512-byte blocks: the volume header, the ID and OS blocks, the root directory blocks), and `@give 4`. So the time is mostly the handover, and the data read is a few kB. The same holds for the 2.6 s instrument load: the PC read only directories over USB, and the ASR-10 read the instrument over SCSI.
+- Why Windows changes the serial was not looked up.
+
+### Not tried
+
+- Three or more handoff drives (whether the last character goes on with 2, 3, ...).
+- A board whose USB serial ends in a digit that is also one of its LUN numbers. `find_device.py` takes the last digit as the LUN number whenever a board has more than one disk.
+- Linux and macOS.
+- `scsi-busy` for `@load` (still).
+- The app's tests above were not repeated or checked by the firmware session.
+
+### Attachments
+
+- None. No log files came with the message.
