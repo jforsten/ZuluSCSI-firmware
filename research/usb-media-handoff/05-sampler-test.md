@@ -35,7 +35,7 @@ another sampler model.
 ## What you need
 
 - ZuluSCSI Mini RP2040 with the firmware from [firmware/](firmware/README.md)
-  (reports `git:43b6514-dirty`, built `2026-11-28T17:08:56`) or newer.
+  (reports `git:356fbda`, built `2026-12-04T19:12:35`) or newer.
 - Its SD card with an Ensoniq disk image on it (see "Preparing the card").
 - The sampler, connected to the board's SCSI connector as for normal use.
 - A PC connected to the board's USB port **at the same time**.
@@ -117,7 +117,7 @@ word.
 Console: `@status`
 
 Expected: one line per drive with `owner=scsi` and the right `sectors`, then
-`@OK status luns=1`.
+`@OK status luns=1` followed by the two take times.
 
 - `unavailable=not-contiguous`: the image is fragmented; copy it to a freshly
   formatted card.

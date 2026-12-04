@@ -14,7 +14,8 @@ were not tested are marked.
 
 The board is one USB device with two interfaces on the same cable:
 
-- a **serial port**, used for control (`@take`, `@give`, `@status`),
+- a **serial port**, used for control (`@take`, `@give`, `@status`, and
+  `@images` and `@load` to change which image a drive holds),
 - a **removable disk** per participating image, used for the data.
 
 The disk has no media until the tool asks for it over the serial port. While
@@ -64,7 +65,8 @@ understand the commands below.
 ### Sending a command
 
 - A command is one line that starts with `@` and ends with CR or LF.
-- At most 31 characters. Command words are not case sensitive.
+- At most 291 characters (31 in firmware built before
+  `2026-12-04T19:12:35`). Command words are not case sensitive.
 - Send the whole line in one go. A line that stops arriving for 2 seconds is
   dropped.
 - A newer `@take` or `@give` for the same drive replaces one that has not
@@ -80,6 +82,10 @@ exactly one participating drive.
 | `@status` | one `@LUN ...` line per drive, then `@OK status luns=<n> take_quiet_ms=<n> take_timeout_ms=<n>` | List drives and who has the media |
 | `@take [id]` | `@OK take id=<id> sectors=<n> ro=<0\|1>` | Media goes to USB |
 | `@give [id]` | `@OK give id=<id>` | Media goes back to the SCSI host |
+| `@images <id>` | one `@IMG ...` line per image, then `@OK images id=<id> count=<n> folder=<folder>` | List the images that drive can hold |
+| `@load <id> <n>` or `@load <id> name=<file name>` | `@OK load id=<id> n=<n> size=<bytes> ro=<0\|1> name=<file name>` | Put another image into that drive |
+
+The last two are described under "Changing a drive's image" below.
 
 `@LUN` lines:
 
@@ -130,6 +136,17 @@ firmware built `2026-11-28T16:09:48` and later adds two at the end of every
   | A save (527 reads and 509 writes, one sector each) | 207 | 126 | about 20 kB/s |
 
   The values did not change across `@take` and `@give`.
+
+The firmware built `2026-12-04T19:12:35` and later ends every `@LUN` line
+with the name of the image file that drive holds:
+
+```
+@LUN lun=1 id=4 owner=scsi sectors=197204 ro=1 scsi_rd_kbs=0 scsi_wr_kbs=0 image=Syntaur Supersoniq.img
+```
+
+- `image` is the last key and its value is the rest of the line. A file
+  name can contain spaces, so do not split this value at spaces. It is
+  empty when the drive has no image.
 
 The `@OK status` line also carries the two times of the take wait described
 below, as set on the board (firmware built `2026-11-28T17:08:56` and
@@ -190,18 +207,108 @@ card before the media goes back (see "Reading and writing"). The line before
 `@OK give` in the log reports how much was written since `@take`; it is
 information only and does not start with `@`.
 
+### Changing a drive's image
+
+In the firmware built `2026-12-04T19:12:35` and later. A removable drive
+can have several images to choose from, like a drive with several disks.
+The firmware finds them in one of two places:
+
+- a folder in the root of the card whose name starts with the drive type
+  and the SCSI ID, for example `RE4` or `RE4_library` for a removable disk
+  on ID 4 (`ZP`, `MO`, `FD`, `CD` and `TP` work the same way). At start
+  the board puts in the image whose name comes first in the alphabet;
+- or files in the root of the card whose names start with those three
+  characters, for example `RE0_a.img` and `RE0_b.img`. Not tested with
+  more than one such file.
+
+Both commands need the SCSI ID; it cannot be left out. They work for every
+removable drive, also for one that does not take part in the handoff (a
+CD-ROM drive, or a drive whose image is fragmented).
+
+**`@images <id>`** lists the images:
+
+```
+@IMG id=4 n=1 size=4194304 ro=1 current=0 dir=0 name=test_classic_bank.img
+@IMG id=4 n=2 size=100968448 ro=1 current=1 dir=0 name=Syntaur Supersoniq.img
+@OK images id=4 count=2 folder=RE4
+```
+
+- `n` counts from 1 in the order the files have in the card's directory,
+  which is not the alphabetical order. It stays the same as long as the
+  content of the folder is not changed.
+- `size` is in bytes.
+- `ro=1`: the file has the read-only attribute. The firmware then opens it
+  read-only and the SCSI host cannot write to it. This is the way to
+  protect an image.
+- `current=1`: this is the image in the drive. It stays 1 while USB has
+  the drive's media.
+- `dir=1`: the entry is a folder with a `.cue` file and its `.bin` files
+  (CD-ROM drives). `size` is then the sum of the files in it. Not tested.
+- `name` is the last key and its value is the rest of the line. It is the
+  file name without the folder, and it can contain spaces.
+- On the `@OK` line `folder` is last and also runs to the end of the line:
+  the folder's name as the firmware uses it, or `/` when the images are
+  files in the root.
+- `count` is the number of images. If fewer `@IMG` lines arrived, some
+  were lost on the way (the log buffer holds 16 kB); ask again.
+
+**`@load <id> <n>`** or **`@load <id> name=<file name>`** puts another
+image into the drive:
+
+```
+@load 4 1                              @OK load id=4 n=1 size=4194304 ro=1 name=test_classic_bank.img
+@load 4 name=Syntaur Supersoniq.img    @OK load id=4 n=2 size=100968448 ro=1 name=Syntaur Supersoniq.img
+```
+
+- `n` is the number from `@images`. `name=` takes the rest of the line as
+  the file name, without the folder; upper and lower case are not
+  distinguished. Prefer the name: a number picks another image once the
+  folder's content has changed.
+- In the reply, `size` is in bytes and `ro=1` means the image was opened
+  read-only.
+- The firmware writes several ordinary log lines before the `@OK` line
+  (`Control: loading ...`, `Switching to next image ...`).
+- The load waits the way `@take` does: until the SCSI host has sent that
+  drive no command for the quiet time, and for at most the take timeout,
+  after which the answer is `reason=scsi-busy` and the image stays. The
+  image is looked up before the wait, so a wrong number or name is
+  answered at once. Wait for the reply for at least `take_timeout_ms` plus
+  a few seconds. The wait itself was not tested; it uses the same record
+  of the host's commands as the take.
+- A newer `@load` replaces one that is still waiting.
+- While USB has that drive's media the load is refused with
+  `reason=usb-owns`. Give the media back first.
+- For the SCSI host the new image is in the drive at once, as after
+  `@give`: with `EnableUnitAttention = 1` its next command gets UNIT
+  ATTENTION, "medium may have changed", once; with 0 it is told nothing.
+  (The firmware's own image change, from the `m` menu of the serial
+  console, behaves differently: it leaves the drive empty until the host's
+  next TEST UNIT READY and answers that one with NOT READY.) A host that
+  keeps a directory in memory has to read it again.
+- On the USB side nothing changes by itself. The drive's `@LUN` line shows
+  the new image, and the next `@take` hands over the new image, if it is
+  in one piece on the card.
+- After `reason=load-failed` the drive has no image: the previous one was
+  closed before the new one failed to open. Load another one.
+
+Measured with an idle SCSI bus: `@OK load` 11 ms after the load started
+for a 4 MB image, 28 ms for a 101 MB image. After each load the drive was
+taken and read in full over USB, and the checksum was that of the image
+file.
+
 ### Errors
 
 ```
 @ERR take id=0 reason=not-contiguous
 @ERR take reason=bad-id
-@ERR unknown-command, use @status, @take [id] or @give [id]
+@ERR load id=4 reason=no-such-image
+@ERR unknown-command, use @status, @take [id], @give [id], @images <id> or @load <id> <n>|name=<file>
 ```
 
 | Reason | Meaning |
 |---|---|
-| `disabled` | `USBMediaHandoff` is not set, or no drive takes part |
-| `bad-id` | The ID is missing (and there is more than one drive) or not a number |
+| `disabled` | `USBMediaHandoff` is not set, or, for `@status`, `@take` and `@give`, no drive takes part |
+| `bad-id` | The ID is missing (and there is more than one drive) or not a number. `@images` and `@load` always need the ID |
 | `no-such-lun` | That SCSI ID is not a participating drive |
 | `no-card` | No SD card |
 | `no-image` | No image is open for that ID, or it is not a removable-media type |
@@ -209,6 +316,15 @@ information only and does not start with `@`.
 | `not-contiguous` | The image file is fragmented on the SD card (or is a ROM, copy-on-write or gapped image) |
 | `scsi-busy` | Only for `@take`: the SCSI host kept sending commands to the drive for 5 s. It is loading or saving, or it polls the drive more often than every 0.5 s. The media stays with the SCSI host. Try again when the host is idle. |
 | `write-failed` | Only for `@give`: some data written since `@take` did not reach the SD card. **The media stays with USB.** Write the data again, or send `@give` again to hand the media back as it is. |
+| `not-removable` | `@images`, `@load`: that SCSI ID is not a removable drive, or has no drive at all |
+| `no-image-folder` | `@images`, `@load`: the drive has no place to look for other images |
+| `bad-argument` | `@load`: neither an image number nor `name=` follows the ID |
+| `no-such-image` | `@load`: no image has that number or name |
+| `usb-owns` | `@load`: USB has that drive's media |
+| `load-failed` | `@load`: the image could not be opened. The drive is left without an image |
+
+`scsi-busy` is also the answer of a `@load` that found no pause, and
+`no-card` of `@images` and `@load` without an SD card.
 
 ### Unsolicited lines
 

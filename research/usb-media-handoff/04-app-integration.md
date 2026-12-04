@@ -75,8 +75,10 @@ tell the user what is missing.
 
 - Firmware: the build in [firmware/](firmware/README.md) or newer from the
   branch. At start-up it logs
-  `FW Version: 2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`.
-  Three earlier builds are also usable: `2026-11-28T16:09:48`, which has
+  `FW Version: 2026.11.24-release 2026-12-04T19:12:35 git:356fbda`.
+  Four earlier builds are also usable: `2026-11-28T17:08:56`, which lacks
+  `@images`, `@load` and the `image` key in `@status`;
+  `2026-11-28T16:09:48`, which also has
   fixed times for the wait in `@take` and does not report them in
   `@status`; `2026-11-28T14:52:00`, which also lacks the rate fields in
   `@status`; and `2026-11-28T02:12:46`, which also lacks the wait in
@@ -104,7 +106,9 @@ tell the user what is missing.
   Ejecting that drive lets the board start normally with the changed
   file. SCSI emulation does not run in between, so do this only while the
   sampler is idle. Done twice with an idle EPS attached; the EPS carried
-  on afterwards with nothing done on its side.
+  on afterwards with nothing done on its side. The mode can also be left
+  from the serial console, with `x` and then `y`, after the volume has
+  been dismounted in Windows; done once (2026-12-04).
 
   `EnableUnitAttention` must be 0 for an Ensoniq EPS (or absent, with no
   system preset that turns it on): with 1 the sampler does not boot from
@@ -126,6 +130,12 @@ tell the user what is missing.
     `unavailable=not-contiguous`.
 - The set of drives is fixed when the board starts. A new or renamed image
   needs a power cycle.
+- A drive can have several images to choose from, in a folder named after
+  the drive type and SCSI ID (`RE4`, for example). `@images <id>` lists
+  them and `@load` switches between them without a restart; see "Changing
+  a drive's image" in [03-pc-tool-protocol.md](03-pc-tool-protocol.md).
+  Give an image the read-only attribute to keep the sampler from writing
+  to it. Tested over USB only, not yet with a sampler.
 
 ## Finding the board
 

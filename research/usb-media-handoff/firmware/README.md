@@ -6,26 +6,25 @@ build does not depend on the `.pio` build folder.
 
 | File | Use | SHA-256 |
 |---|---|---|
-| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `b35daac5ebb9cc87f4129b56d8c3b39cb186b3e59830481e3d89f25bf19896a6` |
-| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `d9274b1c019767b119e37cbdec27ca95883d19284486f21d613d68570bcb4713` |
+| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `916513121895301cb1fcedd572945745a33567ea89f723a65f78d3e568ec1480` |
+| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `52e5162afd24901855f6c395212ef3d6219923009f8202976551e0cc372017a9` |
 
-- Built 2026-11-28 17:08 from the source in the commit that carries these
-  files. The firmware reports itself as
-  `2026.11.24-release 2026-11-28T17:08:56 git:43b6514-dirty`, because it was
-  built before that commit existed (`43b6514` is the commit before it).
-- The `.uf2` is the build installed on the test board. It has been checked
-  over USB with the default settings, with values out of range and with
-  2000 and 10000 ms, and with an Ensoniq EPS with 2000 and 10000 ms (see
-  the last entry of "Test status" in
-  [../02-prototype-design.md](../02-prototype-design.md)). With the EPS
-  and the default times it is the build before it, in commit `43b6514`,
-  that was tested. The `.bin` comes from the same build but was not
-  installed.
+- Built 2026-12-04 19:12 from commit `356fbda`. The firmware reports
+  itself as `2026.11.24-release 2026-12-04T19:12:35 git:356fbda`.
+- The `.uf2` is the build installed on the test board. It adds the
+  commands `@images` and `@load`, which have been checked over USB only
+  (see the last entry of "Test status" in
+  [../02-prototype-design.md](../02-prototype-design.md)). **No SCSI host
+  has been used with this build yet.** The last build tested with a
+  sampler, a classic Ensoniq EPS, is the one of 2026-11-28 17:08, whose
+  files are in commit `1285fee`. The `.bin` comes from the same build as
+  the `.uf2` but was not installed.
 - Which build each report in
   [../06-field-reports.md](../06-field-reports.md) used: the first two the
   build of 02:12 (files in commit `25d685e`), the third the build of 14:52
   (files in commit `a7d13f8`), the fourth the build of 16:09 (files in
-  commit `43b6514`), the fifth this build.
+  commit `43b6514`), the fifth the build of 17:08 (files in commit
+  `1285fee`).
 - History of the builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has
@@ -42,9 +41,14 @@ build does not depend on the `.pio` build folder.
     repository, go by the build time.
   - built 16:09, in commit `43b6514`: `@status` reports the measured rate
     of the SCSI host's reads and writes (`scsi_rd_kbs`, `scsi_wr_kbs`).
-  - this build: the two times of the take wait are the settings
-    `USBMediaHandoffQuietTime` and `USBMediaHandoffTakeTimeout`, and
-    `@status` reports them (`take_quiet_ms`, `take_timeout_ms`).
+  - built 2026-11-28 17:08, in commit `1285fee`: the two times of the take
+    wait are the settings `USBMediaHandoffQuietTime` and
+    `USBMediaHandoffTakeTimeout`, and `@status` reports them
+    (`take_quiet_ms`, `take_timeout_ms`). It reports itself as
+    `2026-11-28T17:08:56 git:43b6514-dirty`.
+  - this build: `@images <id>` lists the images a removable drive can
+    hold and `@load` switches between them; `@status` reports each
+    drive's image name.
 
 ## Installing
 

@@ -73,8 +73,11 @@ look for the `@` token.
 | `@status` | List LUNs | one `@LUN lun=0 id=5 owner=scsi sectors=196608 ro=0` per LUN, then `@OK status luns=1` |
 | `@take [id]` | Give the media of SCSI ID `id` to USB | `@OK take id=5 sectors=196608 ro=0` or `@ERR take id=5 reason=...` |
 | `@give [id]` | Give it back to the SCSI host | `@OK give id=5` or `@ERR give ...` |
+| `@images <id>` | List the images a removable drive can hold | one `@IMG id=4 n=1 size=... ro=1 current=0 dir=0 name=...` per image, then `@OK images id=4 count=2 folder=RE4` |
+| `@load <id> <n>` or `@load <id> name=<file>` | Put another image into the drive | `@OK load id=4 n=1 size=... ro=1 name=...` or `@ERR load id=4 reason=...` |
 
-`id` may be left out when there is exactly one LUN.
+`id` may be left out when there is exactly one LUN, except for `@images` and
+`@load`.
 
 Requests are carried out between SCSI commands (bus free), so a reply can take
 as long as the current SCSI command. `@give` additionally waits until USB has
@@ -91,8 +94,30 @@ Unsolicited lines:
   USB because the image changed underneath (image switched, SD card removed).
 
 Reasons for `@ERR`: `disabled`, `no-such-lun`, `bad-id`, `no-image`,
-`not-contiguous`, `sector-size`, `no-card`, `scsi-busy` (take only),
-`write-failed` (give only).
+`not-contiguous`, `sector-size`, `no-card`, `scsi-busy` (take and load),
+`write-failed` (give only), and for `@images` and `@load`: `not-removable`,
+`no-image-folder`, `bad-argument`, `no-such-image`, `usb-owns`,
+`load-failed`.
+
+### Image list and image change
+
+`@images` and `@load` put the firmware's media control interface
+(`lib/ZuluSCSI_Control`, the one behind the `m` menu of the serial console)
+on the command lines, so that a program can switch images.
+
+- Both are carried out from `usbHandoffPoll()`, with the bus free: they
+  read the card's directory, and a load reopens the image.
+- A load waits for the same pause as a take. For that, the time of the
+  host's last command is kept for every SCSI ID, not only for the drives
+  that take part in the handoff, and the take uses the same record.
+- A load is refused while USB has the drive's media. Without that it would
+  go through `scsiDiskOpenHDDImage()`, which revokes the media.
+- After the load the media is inserted at once (`controlInsertMedia()`), as
+  after a give. `switchNextImage()` alone leaves the drive ejected until
+  the host's next TEST UNIT READY, which then fails once; an Ensoniq shows
+  that as an error.
+- Both work with `USBMediaHandoff = 1` even when no drive takes part in the
+  handoff and the USB storage interface is not registered.
 
 ### From the USB side
 
@@ -324,7 +349,7 @@ What is left, not done:
 
 | File | Change |
 |---|---|
-| `src/ZuluSCSI_usb_handoff.{h,cpp}` | New. State, take/give/revoke, USB callback backends, write buffer, serial command parser. |
+| `src/ZuluSCSI_usb_handoff.{h,cpp}` | New. State, take/give/revoke, USB callback backends, write buffer, serial command parser, image list and image change. |
 | `src/ZuluSCSI.cpp` | Start the handoff after images are opened; poll at bus free; note commands in progress; revoke on card removal. |
 | `src/ZuluSCSI_disk.{h,cpp}` | `usb_hold` flag; guard in `scsiDiskCloseTray()`; revoke hooks; `scsiDiskRefuseMediaAccess()`. |
 | `lib/SCSI2SD/src/firmware/scsi.c`, `disk.h` | Call `scsiDiskRefuseMediaAccess()` before the device command handlers. |
@@ -359,7 +384,13 @@ What is left, not done:
   is 125,088 bytes of its 131,072 byte limit. If that headroom is needed, the
   module has to be kept out of the bootloader link.
 - The write buffer takes 16 kB of RAM whether the feature is enabled or not
-  (static RAM use 203,948 of 270,336 bytes on `ZuluSCSI_RP2040`).
+  (static RAM use 205,296 of 270,336 bytes on `ZuluSCSI_RP2040` with the
+  build of 2026-12-04).
+- `@images` reports through the log, whose buffer holds 16 kB. A folder
+  with so many images that their lines do not fit loses some of them; the
+  `count` in the reply tells.
+- `@load` leaves the drive without an image when the new image cannot be
+  opened, because the old one is closed first.
 - Up to 16 kB of written data is only in RAM for up to 20 ms. It is lost if
   the board loses power in that time.
 
@@ -643,5 +674,58 @@ in that session; the board's uptime and its behaviour identify the build.
   - No watchdog, refusal or event line.
 - Not tested: a quiet time of 0; other values with a SCSI host; the EPS's
   boot with this build.
+
+2026-12-04, firmware with `@images` and `@load` (commit `356fbda`, built
+19:12):
+
+- Builds for `ZuluSCSI_RP2040` (flash 447,016 bytes, static RAM 205,296
+  bytes, bootloader image 125,088 of 131,072 bytes) and for
+  `ZuluSCSI_Pico_2`, where the feature is compiled out.
+- Installed through the USB bootloader. Reports
+  `2026-12-04T19:12:35 git:356fbda`.
+- Card: `RE0_asr_link.img` in the root as before, and a new folder `RE4`
+  with two copies that have the read-only attribute,
+  `test_classic_bank.img` (4,194,304 bytes) and `Syntaur Supersoniq.img`
+  (100,968,448 bytes). The folder was put there through the card reader
+  mode; that mode was left with `x` and `y` on the serial console after
+  dismounting the volume in Windows.
+- The board starts with two LUNs. ID 4 holds `Syntaur Supersoniq.img`, the
+  first of the two in the alphabet.
+- `@status`: both `@LUN` lines end with `image=<name>`, the second with the
+  name that has a space in it.
+- `@images 4`: two `@IMG` lines in the card's directory order (the 4 MB
+  image first), `ro=1` on both, `current=1` on the mounted one,
+  `@OK images id=4 count=2 folder=RE4`. `@images 0`: the one image,
+  `folder=/`.
+- `@load 4 1`, `@load 4 name=syntaur supersoniq.img` (lower case) and
+  `@LOAD 4 2`: `@OK load` with the right number, size and name each time,
+  11 ms after the load started for the small image and 28 ms for the large
+  one. `@status` and `@images` show the new image afterwards.
+- After a load of each image, `@take 4` and a full read over USB: sha256
+  equal to that of the source file on the PC, for both images (8,192 and
+  197,204 sectors). `@take` answers with the new image's sector count and
+  `ro=1`.
+- `@load 4 2` while USB has the media of ID 4: `@ERR load id=4
+  reason=usb-owns`, and the media stays with USB.
+- Error replies as designed: `bad-id` for `@images` without ID, with ID 99
+  and with text after the ID; `not-removable` for an ID without a drive;
+  `bad-argument` for `@load 0`; `no-such-image` for a number and a name
+  that do not exist. A line of 300 characters is answered with
+  `unknown-command`.
+- The build flashed first (18:28, not kept) had the line length counter in
+  one byte while the line buffer had grown to 292; fixed before the commit.
+  That is the only difference between the two builds. Most of the checks
+  above were run on the first one. On the committed build: the start with
+  two LUNs, `@status`, `@images 4`, the 300-character line, `@load 4 1`
+  and `@load 4 name=Syntaur Supersoniq.img`. The log of both is
+  `reports/2026-12-04-images-load-usb.log`.
+- The ASR-10 was attached, switched on and idle throughout, and was not
+  exercised. ID 4 did not exist when it started.
+- Not tested: a load while the SCSI host sends commands to the drive
+  (`scsi-busy`, and the wait); what a sampler does when the image changes;
+  `load-failed`; CD-ROM drives and bin/cue folders; several images in the
+  root; the two commands with no drive taking part in the handoff; the
+  change to the serial input (the rest of a line taken in one pass) under
+  a stalled main loop.
 
 Update this section as steps are verified.
