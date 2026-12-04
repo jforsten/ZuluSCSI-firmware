@@ -113,8 +113,24 @@ def media_size(letter):
         kernel32.CloseHandle(handle)
 
 
+def same_board(usb_serial, disk_serial):
+    """Does a disk's serial number belong to the board with this USB serial?
+
+    With one USB disk, Windows reports the board's USB serial number as the
+    disk's. With more than one (seen with two), the last character is replaced
+    by the LUN number: E66234B51F225629 becomes ...20 and ...21.
+    """
+    if not usb_serial or len(disk_serial) != len(usb_serial):
+        return False
+    return disk_serial == usb_serial or (disk_serial[:-1] == usb_serial[:-1] and disk_serial[-1].isdigit())
+
+
 def find_boards():
-    """Return a list of boards: serial number, serial port and drive letters."""
+    """Return a list of boards: serial number, serial port and drive letters.
+
+    Each drive letter gets its USB LUN number ('lun' of the '@LUN' lines), or
+    None if the serial number does not tell it.
+    """
     volumes = []
     for letter in string.ascii_uppercase:
         if kernel32.GetDriveTypeW("%s:\\" % letter) != DRIVE_REMOVABLE:
@@ -128,10 +144,19 @@ def find_boards():
         if port.vid != USB_VID or port.pid != USB_PID:
             continue
         serial_number = (port.serial_number or "").upper()
+        matched = [dict(v) for v in volumes if same_board(serial_number, v["serial"].upper())]
+        for volume in matched:
+            if len(matched) == 1 and volume["serial"].upper() == serial_number:
+                volume["lun"] = 0
+            elif len(matched) > 1 and volume["serial"][-1].isdigit():
+                volume["lun"] = int(volume["serial"][-1])
+            else:
+                volume["lun"] = None
+        matched.sort(key=lambda v: (v["lun"] is None, v["lun"], v["letter"]))
         boards.append({
             "serial": serial_number,
             "port": port.device,
-            "volumes": [v for v in volumes if serial_number and serial_number in v["serial"].upper()],
+            "volumes": matched,
         })
     return boards
 
@@ -150,14 +175,15 @@ def main():
         print("board %s: serial port %s" % (board["serial"] or "(no serial number)", board["port"]))
         if not board["volumes"]:
             print("  no USB disk found; is USBMediaHandoff = 1 set and a removable image present?")
-        # Drive letters are listed in the order Windows assigned them. Which
-        # one is which USB LUN is not known from here; compare the size after
-        # '@take' with the 'sectors' value of the reply.
+        # The LUN number is the 'lun' value of the '@LUN' lines of '@status'.
+        # Where it is not known, compare the size after '@take' with the
+        # 'sectors' value of the reply.
         for volume in board["volumes"]:
             size = media_size(volume["letter"])
             state = "no media" if size is None else "media, %d sectors" % (size // 512)
-            print("  disk %s: (\\\\.\\PhysicalDrive%s, %s %s) %s" % (
-                volume["letter"], volume["disk_number"], volume["vendor"], volume["product"], state))
+            lun = "LUN ?" if volume["lun"] is None else "LUN %d" % volume["lun"]
+            print("  disk %s: %s (\\\\.\\PhysicalDrive%s, %s %s) %s" % (
+                volume["letter"], lun, volume["disk_number"], volume["vendor"], volume["product"], state))
     return 0
 
 
