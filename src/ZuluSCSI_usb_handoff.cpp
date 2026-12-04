@@ -33,6 +33,7 @@
 #include "ZuluSCSI_msc.h"
 #include "ZuluSCSI_disk.h"
 #include "ZuluSCSI_gap_layout.h"
+#include "ZuluSCSI_control_api.h"
 
 extern SdFs SD;
 extern bool g_sdcard_present;
@@ -136,12 +137,6 @@ struct handoff_lun_t
     uint32_t request_time_ms;
     handoff_request_t request_timed;
 
-    // The SCSI host has a command to this drive in progress, and when the
-    // last one ended. Only used by the main loop.
-    bool scsi_active;
-    bool scsi_seen;
-    uint32_t last_scsi_ms;
-
     // Counts the SCSI host's operations on this drive: runs of commands
     // with pauses shorter than g_operation_gap_ms between them.
     uint32_t scsi_operation;
@@ -157,8 +152,22 @@ struct handoff_lun_t
     } scsi_rate[2];
 };
 
+// The setting is on: '@' command lines are carried out. "@images" and
+// "@load" need no more than this.
+static bool g_commands_enabled;
+
+// The USB storage interface is registered and at least one drive takes part.
 static bool g_handoff_active;
 static uint8_t g_handoff_lun_count;
+
+// For every SCSI ID: the SCSI host has a command to it in progress, and when
+// the last one ended. Only used by the main loop.
+static struct
+{
+    bool active;
+    bool seen;
+    uint32_t last_ms;
+} g_scsi_ids[S2S_MAX_TARGETS];
 
 // The two take settings, and the pause that separates two operations of
 // the SCSI host: the quiet time, or its default when the wait is off.
@@ -198,9 +207,27 @@ static struct
     uint32_t start_us;
 } g_scsi_transfer;
 
-// Serial command line being received
-static char g_handoff_line[32];
-static uint8_t g_handoff_line_len;
+// "@images" waiting for the main loop: the SCSI ID, or -1.
+static int8_t g_images_request = -1;
+
+// "@load" waiting for the main loop. The image is given by its number in the
+// listing or by its name; once found, name and path are the image's.
+static struct
+{
+    bool pending;
+    bool resolved;
+    uint8_t id;
+    int n;
+    uint64_t size;
+    uint32_t time_ms;
+    char name[MAX_FILE_PATH];
+    char path[MAX_FILE_PATH];
+} g_load;
+
+// Serial command line being received. The longest is "@load <id> name="
+// followed by a file name.
+static char g_handoff_line[MAX_FILE_PATH + 32];
+static uint16_t g_handoff_line_len;
 static bool g_handoff_line_active;
 static uint32_t g_handoff_line_time_ms;
 
@@ -558,6 +585,8 @@ void usbHandoffInit()
         return;
     }
 
+    g_commands_enabled = true;
+
     g_take_quiet_ms = read_time_setting("USBMediaHandoffQuietTime", HANDOFF_TAKE_QUIET_MS, HANDOFF_TAKE_QUIET_MAX_MS);
     g_take_timeout_ms = read_time_setting("USBMediaHandoffTakeTimeout", HANDOFF_TAKE_TIMEOUT_MS, HANDOFF_TAKE_TIMEOUT_MAX_MS);
     g_operation_gap_ms = g_take_quiet_ms ? g_take_quiet_ms : HANDOFF_TAKE_QUIET_MS;
@@ -591,7 +620,8 @@ void usbHandoffInit()
 
     if (g_handoff_lun_count == 0)
     {
-        logmsg("USB media handoff: no removable-media images found, not started");
+        logmsg("USB media handoff: no removable-media images found, not started."
+               " Serial commands: @images <id>, @load <id> <n>|name=<file>");
         return;
     }
 
@@ -604,9 +634,228 @@ void usbHandoffInit()
 
     g_handoff_active = true;
     logmsg("USB media handoff started with ", (int)g_handoff_lun_count,
-           " LUN(s). Serial commands: @status, @take [id], @give [id]");
+           " LUN(s). Serial commands: @status, @take [id], @give [id], @images <id>,"
+           " @load <id> <n>|name=<file>");
     logmsg("USB media handoff: a take waits for ", (int)g_take_quiet_ms,
            " ms without SCSI commands to the drive, for at most ", (int)g_take_timeout_ms, " ms");
+}
+
+// True when the SCSI host has sent this ID no command for the quiet time of
+// a take, or none at all yet.
+static bool scsi_id_quiet(int scsi_id, uint32_t now)
+{
+    return !g_scsi_ids[scsi_id].seen ||
+           (uint32_t)(now - g_scsi_ids[scsi_id].last_ms) >= g_take_quiet_ms;
+}
+
+/*****************************************/
+/* Image list and image change           */
+/*****************************************/
+
+// One pass over the images available to a SCSI ID. With list set, every
+// image is reported. Otherwise the image with the number want_n, or with
+// the name want_name when want_n is 0, is looked up.
+struct image_scan_t
+{
+    int id;
+    bool list;
+    const char *current;
+    int want_n;
+    const char *want_name;
+
+    bool found;
+    int n;
+    uint64_t size;
+    char name[MAX_FILE_PATH];
+    char path[MAX_FILE_PATH];
+};
+
+// The log prints 64-bit values in hexadecimal only
+static const char *size_str(uint64_t value, char *buf, size_t buflen)
+{
+    char *p = buf + buflen - 1;
+    *p = '\0';
+    do
+    {
+        *--p = (char)('0' + value % 10);
+        value /= 10;
+    } while (value != 0 && p > buf);
+    return p;
+}
+
+static void image_scan_cb(int idx, const char *filename, const char *full_path,
+                          uint64_t size, bool is_dir, void *userdata)
+{
+    image_scan_t &scan = *(image_scan_t*)userdata;
+    int n = idx + 1;
+
+    if (scan.list)
+    {
+        int attrib = SD.attrib(full_path);
+        bool readonly = attrib >= 0 && (attrib & FS_ATTRIB_READ_ONLY);
+        bool current = scan.current[0] != '\0' && strcasecmp(filename, scan.current) == 0;
+        char sizebuf[24];
+        logmsg("@IMG id=", scan.id, " n=", n,
+               " size=", size_str(size, sizebuf, sizeof(sizebuf)),
+               " ro=", readonly ? 1 : 0, " current=", current ? 1 : 0,
+               " dir=", is_dir ? 1 : 0, " name=", filename);
+    }
+    else if (!scan.found &&
+             (scan.want_n ? (n == scan.want_n) : (strcasecmp(filename, scan.want_name) == 0)))
+    {
+        scan.found = true;
+        scan.n = n;
+        scan.size = size;
+        strncpy(scan.name, filename, sizeof(scan.name) - 1);
+        scan.name[sizeof(scan.name) - 1] = '\0';
+        strncpy(scan.path, full_path, sizeof(scan.path) - 1);
+        scan.path[sizeof(scan.path) - 1] = '\0';
+    }
+}
+
+// Whether the images of this SCSI ID can be listed and changed. Returns
+// nullptr and the image folder if so, otherwise the reason why not.
+static const char *image_folder(int id, char *folder, size_t buflen)
+{
+    if (!g_sdcard_present)
+    {
+        return "no-card";
+    }
+
+    if (!controlIsRemovableDevice((uint8_t)id))
+    {
+        return "not-removable";
+    }
+
+    if (!controlGetImageDirectory((uint8_t)id, folder, buflen))
+    {
+        return "no-image-folder";
+    }
+    return nullptr;
+}
+
+static void do_images(int id)
+{
+    char folder[MAX_FILE_PATH];
+    const char *reason = image_folder(id, folder, sizeof(folder));
+    if (reason)
+    {
+        logmsg("@ERR images id=", id, " reason=", reason);
+        return;
+    }
+
+    char current[MAX_FILE_PATH];
+    controlGetMediaStatus((uint8_t)id, current, sizeof(current), nullptr);
+
+    image_scan_t scan = {};
+    scan.id = id;
+    scan.list = true;
+    scan.current = current;
+    int count = controlListImages((uint8_t)id, image_scan_cb, &scan);
+
+    logmsg("@OK images id=", id, " count=", count, " folder=", folder);
+}
+
+// Carry out "@images" and "@load". Called with the SCSI bus free.
+static void images_poll()
+{
+    if (g_images_request >= 0)
+    {
+        int id = g_images_request;
+        g_images_request = -1;
+        do_images(id);
+    }
+
+    if (!g_load.pending)
+    {
+        return;
+    }
+
+    int id = g_load.id;
+    image_config_t &img = scsiDiskGetImageConfig(id);
+    uint32_t now = millis();
+
+    if (!g_load.resolved)
+    {
+        // Find the image first, so that a wrong number or name is answered
+        // without the wait below.
+        char folder[MAX_FILE_PATH];
+        const char *reason = image_folder(id, folder, sizeof(folder));
+
+        image_scan_t scan = {};
+        if (!reason)
+        {
+            scan.id = id;
+            scan.want_n = g_load.n;
+            scan.want_name = g_load.name;
+            controlListImages((uint8_t)id, image_scan_cb, &scan);
+            if (!scan.found)
+            {
+                reason = "no-such-image";
+            }
+        }
+
+        if (reason)
+        {
+            g_load.pending = false;
+            logmsg("@ERR load id=", id, " reason=", reason);
+            return;
+        }
+
+        g_load.n = scan.n;
+        g_load.size = scan.size;
+        memcpy(g_load.name, scan.name, sizeof(g_load.name));
+        memcpy(g_load.path, scan.path, sizeof(g_load.path));
+        g_load.resolved = true;
+        g_load.time_ms = now;
+    }
+
+    if (img.usb_hold)
+    {
+        // Loading another image would take this one away from the USB host
+        g_load.pending = false;
+        logmsg("@ERR load id=", id, " reason=usb-owns");
+        return;
+    }
+
+    handoff_lun_t *lun = find_lun(id);
+    if (lun && lun->request != HANDOFF_REQ_NONE)
+    {
+        // A take or give of this drive goes first
+        return;
+    }
+
+    // Like a take, the change waits for a pause in the SCSI host's commands
+    // to this drive, so that the image is not swapped under a load or save.
+    if (!scsi_id_quiet(id, now))
+    {
+        if ((uint32_t)(now - g_load.time_ms) >= g_take_timeout_ms)
+        {
+            g_load.pending = false;
+            logmsg("@ERR load id=", id, " reason=scsi-busy");
+        }
+        return;
+    }
+
+    g_load.pending = false;
+    scsiDiskPrefetchInvalidate((uint8_t)id);
+
+    if (!controlLoadImage((uint8_t)id, g_load.path))
+    {
+        // The previous image is closed by now: the drive has no image
+        logmsg("@ERR load id=", id, " reason=load-failed");
+        return;
+    }
+
+    // The image change leaves the drive ejected until the SCSI host's next
+    // TEST UNIT READY, which is answered with NOT READY once. Here the new
+    // media is ready at once, as after a give.
+    controlInsertMedia((uint8_t)id);
+
+    char sizebuf[24];
+    logmsg("@OK load id=", id, " n=", g_load.n,
+           " size=", size_str(g_load.size, sizebuf, sizeof(sizebuf)),
+           " ro=", img.file.isWritable() ? 0 : 1, " name=", g_load.name);
 }
 
 void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write)
@@ -655,18 +904,19 @@ static void scsi_transfer_check()
 
 void usbHandoffScsiCommand(int scsi_id)
 {
-    if (!g_handoff_active) return;
+    if (!g_commands_enabled) return;
 
-    handoff_lun_t *lun = find_lun(scsi_id);
-    if (lun && !lun->scsi_active)
+    if (scsi_id >= 0 && scsi_id < S2S_MAX_TARGETS && !g_scsi_ids[scsi_id].active)
     {
         // First pass of this command. After a pause it starts a new
         // operation of the SCSI host.
-        if (!lun->scsi_seen || (uint32_t)(millis() - lun->last_scsi_ms) >= g_operation_gap_ms)
+        handoff_lun_t *lun = find_lun(scsi_id);
+        if (lun && (!g_scsi_ids[scsi_id].seen ||
+                    (uint32_t)(millis() - g_scsi_ids[scsi_id].last_ms) >= g_operation_gap_ms))
         {
             lun->scsi_operation++;
         }
-        lun->scsi_active = true;
+        g_scsi_ids[scsi_id].active = true;
     }
 
     scsi_transfer_check();
@@ -674,11 +924,23 @@ void usbHandoffScsiCommand(int scsi_id)
 
 void usbHandoffPoll()
 {
-    if (!g_handoff_active) return;
+    if (!g_commands_enabled) return;
 
     // The bus is free: a command that was being timed did not end with a
     // status, so it is dropped.
     scsi_transfer_check();
+
+    // This runs with the bus free, so a command noted by
+    // usbHandoffScsiCommand() has just ended.
+    for (int id = 0; id < S2S_MAX_TARGETS; id++)
+    {
+        if (g_scsi_ids[id].active)
+        {
+            g_scsi_ids[id].active = false;
+            g_scsi_ids[id].seen = true;
+            g_scsi_ids[id].last_ms = millis();
+        }
+    }
 
     bool usb_has_media = false;
 
@@ -713,15 +975,6 @@ void usbHandoffPoll()
             logmsg("@EVENT io-error id=", (int)lun.scsi_id, " count=", (int)lun.io_errors_reported);
         }
 
-        // This runs with the bus free, so a command noted by
-        // usbHandoffScsiCommand() has just ended.
-        if (lun.scsi_active)
-        {
-            lun.scsi_active = false;
-            lun.scsi_seen = true;
-            lun.last_scsi_ms = millis();
-        }
-
         handoff_request_t request = lun.request;
         if (request == HANDOFF_REQ_NONE)
         {
@@ -742,8 +995,7 @@ void usbHandoffPoll()
                 // Only taking the media away from the SCSI host has to wait
                 // for it to pause. If it is away already, nothing changes
                 // for that host.
-                bool quiet = img.usb_hold || !lun.scsi_seen ||
-                             (uint32_t)(now - lun.last_scsi_ms) >= g_take_quiet_ms;
+                bool quiet = img.usb_hold || scsi_id_quiet(lun.scsi_id, now);
 
                 if (quiet)
                 {
@@ -772,6 +1024,8 @@ void usbHandoffPoll()
             }
         }
     }
+
+    images_poll();
 
     // Write buffered USB data to the card once no further step fits in the
     // buffer, or when nothing has been added for a while. The USB host is
@@ -822,6 +1076,10 @@ static void serial_status()
             writable = img.file.isWritable();
         }
 
+        // Name of the image file, empty if there is none
+        char image[MAX_FILE_PATH];
+        controlGetMediaStatus(lun.scsi_id, image, sizeof(image), nullptr);
+
         // Bytes per microsecond times 1000 is kB/s. 0 until measured.
         int read_kbs = lun.scsi_rate[0].us ? (int)(lun.scsi_rate[0].bytes * 1000 / lun.scsi_rate[0].us) : 0;
         int write_kbs = lun.scsi_rate[1].us ? (int)(lun.scsi_rate[1].bytes * 1000 / lun.scsi_rate[1].us) : 0;
@@ -829,14 +1087,14 @@ static void serial_status()
         if (reason)
         {
             logmsg("@LUN lun=", i, " id=", (int)lun.scsi_id, " owner=scsi unavailable=", reason,
-                   " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs);
+                   " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs, " image=", image);
         }
         else
         {
             logmsg("@LUN lun=", i, " id=", (int)lun.scsi_id,
                    " owner=", lun.usb_owns ? "usb" : "scsi",
                    " sectors=", (int)count, " ro=", writable ? 0 : 1,
-                   " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs);
+                   " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs, " image=", image);
         }
     }
     logmsg("@OK status luns=", (int)g_handoff_lun_count,
@@ -876,6 +1134,64 @@ static handoff_lun_t *serial_get_lun(const char *command, const char *arg)
     return lun;
 }
 
+// "@images <id>" and "@load <id> <n>" or "@load <id> name=<file name>".
+// Both are carried out by usbHandoffPoll() when the SCSI bus is free.
+static void serial_images_or_load(const char *command, const char *arg, bool is_load)
+{
+    while (*arg == ' ') arg++;
+
+    char *end = nullptr;
+    long id = strtol(arg, &end, 10);
+    if (end == arg || (*end != '\0' && *end != ' ') || id < 0 || id >= S2S_MAX_TARGETS)
+    {
+        logmsg("@ERR ", command, " reason=bad-id");
+        return;
+    }
+    while (*end == ' ') end++;
+
+    if (!is_load)
+    {
+        if (*end != '\0')
+        {
+            logmsg("@ERR ", command, " reason=bad-id");
+            return;
+        }
+        g_images_request = (int8_t)id;
+        return;
+    }
+
+    long n = 0;
+    const char *name = "";
+    if (strncasecmp(end, "name=", 5) == 0)
+    {
+        name = end + 5;
+    }
+    else
+    {
+        char *rest = nullptr;
+        n = strtol(end, &rest, 10);
+        while (*rest == ' ') rest++;
+        if (*rest != '\0')
+        {
+            n = 0;
+        }
+    }
+
+    if ((n < 1 && name[0] == '\0') || strlen(name) >= sizeof(g_load.name))
+    {
+        logmsg("@ERR ", command, " id=", (int)id, " reason=bad-argument");
+        return;
+    }
+
+    // A newer "@load" replaces one that has not been carried out yet
+    g_load.pending = false;
+    g_load.resolved = false;
+    g_load.id = (uint8_t)id;
+    g_load.n = (int)n;
+    strcpy(g_load.name, name);
+    g_load.pending = true;
+}
+
 static void serial_execute(char *line)
 {
     // Split the command word from its argument
@@ -889,10 +1205,25 @@ static void serial_execute(char *line)
     bool is_status = (strcasecmp(line, "@status") == 0);
     bool is_take = (strcasecmp(line, "@take") == 0);
     bool is_give = (strcasecmp(line, "@give") == 0);
+    bool is_images = (strcasecmp(line, "@images") == 0);
+    bool is_load = (strcasecmp(line, "@load") == 0);
 
-    if (!is_status && !is_take && !is_give)
+    if (!is_status && !is_take && !is_give && !is_images && !is_load)
     {
-        logmsg("@ERR unknown-command, use @status, @take [id] or @give [id]");
+        logmsg("@ERR unknown-command, use @status, @take [id], @give [id], @images <id>"
+               " or @load <id> <n>|name=<file>");
+        return;
+    }
+
+    if (!g_commands_enabled)
+    {
+        logmsg("@ERR ", line + 1, " reason=disabled");
+        return;
+    }
+
+    if (is_images || is_load)
+    {
+        serial_images_or_load(line + 1, arg, is_load);
         return;
     }
 
@@ -960,6 +1291,11 @@ bool usbHandoffSerialInput(char c)
     }
 
     return true;
+}
+
+bool usbHandoffSerialLineOpen()
+{
+    return g_handoff_line_active;
 }
 
 /*****************************************/

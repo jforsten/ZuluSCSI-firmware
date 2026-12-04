@@ -2144,6 +2144,11 @@ static usb_input_type_t serial_menu(menu_context_t context)
         // '@' command lines of the USB media handoff
         if (context == MENU_CONTEXT_TARGET_MAIN && usbHandoffSerialInput((char)read))
         {
+            // Take the rest of the line that has arrived already
+            while (usbHandoffSerialLineOpen() && Serial.available() > 0)
+            {
+                usbHandoffSerialInput((char)Serial.read());
+            }
             return USB_INPUT_NONE;
         }
 

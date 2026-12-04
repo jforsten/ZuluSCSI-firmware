@@ -40,14 +40,15 @@
 // storage interface. Call once after the images have been opened.
 void usbHandoffInit();
 
-// Carry out pending take and give requests and check that the images USB
-// owns are still the ones it was given. Call from the main loop, only while
+// Carry out pending take, give, image list and image change requests and
+// check that the images USB owns are still the ones it was given. Call from the main loop, only while
 // the SCSI bus is free.
 void usbHandoffPoll();
 
 // The SCSI host has a command to this SCSI ID in progress. Call from the
-// main loop while the bus is not free. A take waits for a pause in these
-// commands, so that it does not land in the middle of a load or save.
+// main loop while the bus is not free. A take and an image change wait for
+// a pause in these commands, so that they do not land in the middle of a
+// load or save.
 void usbHandoffScsiCommand(int scsi_id);
 
 // A read or write command of the SCSI host to this SCSI ID starts moving
@@ -59,6 +60,12 @@ void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write);
 // Feed one character from the USB serial port. Returns true if the character
 // belonged to an '@' command line and must not be handled as a menu key.
 bool usbHandoffSerialInput(char c);
+
+// True while an '@' command line has been started and not yet ended. The
+// caller then passes on the characters that have arrived already without
+// waiting for its next poll, so that a slow main loop cannot make the line
+// time out halfway and leave its rest to the menu keys.
+bool usbHandoffSerialLineOpen();
 
 // Take the media away from USB without giving it back to the SCSI host,
 // because the image is about to be closed or replaced.
@@ -107,6 +114,7 @@ static inline void usbHandoffPoll() {}
 static inline void usbHandoffScsiCommand(int scsi_id) { (void)scsi_id; }
 static inline void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write) { (void)scsi_id; (void)bytes; (void)write; }
 static inline bool usbHandoffSerialInput(char c) { (void)c; return false; }
+static inline bool usbHandoffSerialLineOpen() { return false; }
 static inline void usbHandoffRevoke(int scsi_id) { (void)scsi_id; }
 static inline void usbHandoffRevokeAll() {}
 static inline bool usbHandoffActive() { return false; }
