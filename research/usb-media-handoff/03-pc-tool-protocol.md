@@ -39,6 +39,22 @@ SCSI:    has media   ─► drive ejected ────────────�
 Check the product ID or product string before sending anything. Other
 Raspberry Pi based devices share the vendor ID.
 
+Each drive that takes part is its own USB disk (LUN); the LUN number is
+`lun` on the `@LUN` lines. To tie a disk to a board, compare serial numbers,
+with one catch on Windows:
+
+- With one disk, Windows reports the board's USB serial number as the disk's
+  serial number.
+- With more than one, Windows reports each disk's serial as the USB serial
+  with its last character replaced by the LUN number. Seen with two disks:
+  board `E66234B51F225629`, disks `E66234B51F225620` and
+  `E66234B51F225621`. A search for the exact USB serial then finds no disk.
+- So compare all but the last character. The disk's device instance ID is
+  another way: it ends in `<USB serial>&<LUN number>`.
+- Drive letters are not fixed. They changed when the second disk appeared.
+
+Not tested with three or more disks, nor on Linux and macOS.
+
 Stock firmware older than the handoff prototype may report a different ID
 (the 2023 release showed `2E8A:00C0`, "RaspberryPi Pico") and does not
 understand the commands below.
@@ -273,8 +289,9 @@ image into the drive:
   after which the answer is `reason=scsi-busy` and the image stays. The
   image is looked up before the wait, so a wrong number or name is
   answered at once. Wait for the reply for at least `take_timeout_ms` plus
-  a few seconds. The wait itself was not tested; it uses the same record
-  of the host's commands as the take.
+  a few seconds. Seen once with an ASR-10: a `@load` sent 300 ms into a
+  load of 1.4 s was answered after 1.6 s, and the sampler's load completed.
+  The `scsi-busy` answer was not tested.
 - A newer `@load` replaces one that is still waiting.
 - While USB has that drive's media the load is refused with
   `reason=usb-owns`. Give the media back first.
@@ -292,9 +309,17 @@ image into the drive:
   closed before the new one failed to open. Load another one.
 
 Measured with an idle SCSI bus: `@OK load` 11 ms after the load started
-for a 4 MB image, 28 ms for a 101 MB image. After each load the drive was
-taken and read in full over USB, and the checksum was that of the image
-file.
+for a 4 MB image, 28 ms for a 101 MB image, on the board's clock; 60 to
+300 ms from sending the command to its reply on the PC. After each load
+the drive was taken and read in full over USB, and the checksum was that
+of the image file.
+
+Seen with an Ensoniq ASR-10 running a modified OS (2026-12-04, sixth
+report in [06-field-reports.md](06-field-reports.md)): after an `@load`
+its next load over MIDI reads the new image's directory by itself, so
+nothing stale is used; a save to an image with the read-only attribute is
+refused by the sampler before it writes. Not tried: a load started from
+the sampler's own panel after an image change.
 
 ### Errors
 
@@ -510,7 +535,7 @@ EPS-16 Plus, ASR-10.
   the disk (`verify`, `mark`, `unmark`), used for the bench tests, and a
   read-only checksum (`hash`) that works on any image.
 - [tools/find_device.py](tools/find_device.py): finds the serial port and the
-  drive letter of a board on Windows.
+  drive letters of a board on Windows, with the LUN number of each.
 - [tools/handoff_console.py](tools/handoff_console.py): keeps the serial port
   open, records the log to a file and sends commands; for test sessions.
 

@@ -10,8 +10,10 @@ test numbers below.
 
 ## Results so far
 
-Run on 2026-11-28 with a classic Ensoniq EPS (five reports in
-[06-field-reports.md](06-field-reports.md)):
+Run on 2026-11-28 with a classic Ensoniq EPS (the first five reports in
+[06-field-reports.md](06-field-reports.md); the sixth and the seventh, with
+an ASR-10, are about changing a drive's image and finding the USB disks, and
+not about these tests):
 
 | Test | Result on the classic EPS |
 |---|---|
@@ -95,7 +97,8 @@ python tools/find_device.py
 python tools/handoff_console.py COM4 --log sampler-test.log
 ```
 
-- `find_device.py` prints the serial port and drive letter to use.
+- `find_device.py` prints the serial port and drive letter to use. With more
+  than one handoff drive it prints a letter and LUN number for each.
 - In the console, a line starting with `@` is sent to the board. **Any other
   line is written into the log as a note.** Type what you do and what the
   sampler shows, as you go: `test 2: pressed LOAD, display says ...`. The

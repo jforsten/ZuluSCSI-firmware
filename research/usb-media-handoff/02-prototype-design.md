@@ -721,8 +721,34 @@ in that session; the board's uptime and its behaviour identify the build.
   `reports/2026-12-04-images-load-usb.log`.
 - The ASR-10 was attached, switched on and idle throughout, and was not
   exercised. ID 4 did not exist when it started.
-- Not tested: a load while the SCSI host sends commands to the drive
-  (`scsi-busy`, and the wait); what a sampler does when the image changes;
+- With the ASR-10 (mod OS release 20) afterwards, the same day and build
+  (sixth report in [06-field-reports.md](06-field-reports.md); no log
+  files came with it):
+  - After `@load`, a LOAD from ID 4 over MIDI loads from the new image.
+  - `@load` sent 300 ms into a LOAD of 1.4 s from ID 4 waits: `@OK load`
+    1,606 ms after it was sent, and the LOAD completes normally.
+  - The sampler's next operation after an image change reads the new
+    image's directory, with and without a DISK REFRESH from the app,
+    because the mod OS's LOAD reads the directory first. A load from the
+    sampler's own panel was not tried.
+  - A save to ID 4, whose images are read-only, is refused by the sampler
+    before any write.
+- With two handoff drives, Windows gives each USB disk its own serial
+  number: the board's USB serial with the last character replaced by the
+  LUN number (`E66234B51F225620` and `...21` for board `...29`). Reported
+  by the app session and checked on the PC (seventh report in
+  [06-field-reports.md](06-field-reports.md)). `tools/find_device.py`
+  found no disk because of it and was corrected; it now prints the LUN
+  number of each drive letter.
+- The app session also reported, in summary and without logs, that the
+  Ensoniq app's own rounds on the ASR-10 passed with this build: `@load`,
+  `@take 4` and `@give 4` to read an image's root directory over USB
+  (1.2-1.5 s for the whole round, a few kB read), a load from ID 4
+  right after, and handovers of ID 0 mixed with those of ID 4. Not
+  repeated here.
+- Not tested: `scsi-busy` for a load (no operation on these images lasts
+  past the timeout); a load from the sampler's panel after an image
+  change; whether the ASR-10 finds a newly added ID without a power cycle;
   `load-failed`; CD-ROM drives and bin/cue folders; several images in the
   root; the two commands with no drive taking part in the handoff; the
   change to the serial input (the rest of a line taken in one pass) under

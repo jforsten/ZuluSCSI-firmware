@@ -14,17 +14,24 @@ build does not depend on the `.pio` build folder.
 - The `.uf2` is the build installed on the test board. It adds the
   commands `@images` and `@load`, which have been checked over USB only
   (see the last entry of "Test status" in
-  [../02-prototype-design.md](../02-prototype-design.md)). **No SCSI host
-  has been used with this build yet.** The last build tested with a
-  sampler, a classic Ensoniq EPS, is the one of 2026-11-28 17:08, whose
-  files are in commit `1285fee`. The `.bin` comes from the same build as
-  the `.uf2` but was not installed.
+  [../02-prototype-design.md](../02-prototype-design.md)) and, the same
+  day, with an Ensoniq ASR-10: image changes with `@load`, loads from both
+  drives, and a save refused on a read-only image (sixth report in
+  [../06-field-reports.md](../06-field-reports.md)). The app session
+  reported that the Ensoniq app's own take and give rounds on the ASR-10
+  passed with this build (seventh report, a summary without logs). **The
+  sampler tests of [../05-sampler-test.md](../05-sampler-test.md) have not
+  been repeated with this build**, and the classic Ensoniq EPS has not
+  been used with it. The last build tested that way is the one of
+  2026-11-28 17:08, whose files are in commit `1285fee`.
+  The `.bin` comes from the same build as the `.uf2` but was not
+  installed.
 - Which build each report in
   [../06-field-reports.md](../06-field-reports.md) used: the first two the
   build of 02:12 (files in commit `25d685e`), the third the build of 14:52
   (files in commit `a7d13f8`), the fourth the build of 16:09 (files in
   commit `43b6514`), the fifth the build of 17:08 (files in commit
-  `1285fee`).
+  `1285fee`), the sixth and the seventh this build.
 - History of the builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has

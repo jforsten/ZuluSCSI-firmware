@@ -8,7 +8,11 @@ a time: with the SCSI host, or with the PC.
 The firmware change lives on the branch `feature/usb-media-handoff` of this
 repository. It is a prototype. It has been tested over USB on one board, and
 with one SCSI host: a classic Ensoniq EPS (2026-11-28, see
-[06-field-reports.md](06-field-reports.md)). With that sampler it works when
+[06-field-reports.md](06-field-reports.md)). With an ASR-10, changing a
+drive's image with `@images` and `@load` has been tested, and the Ensoniq
+app's own take and give rounds were reported to pass; the test procedure
+of `05` has not been run with it (2026-12-04, same file). With the EPS the
+handoff works when
 three rules are kept:
 
 - `EnableUnitAttention = 0` in `zuluscsi.ini`. With 1 the EPS does not boot.

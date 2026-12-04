@@ -135,11 +135,13 @@ tell the user what is missing.
   them and `@load` switches between them without a restart; see "Changing
   a drive's image" in [03-pc-tool-protocol.md](03-pc-tool-protocol.md).
   Give an image the read-only attribute to keep the sampler from writing
-  to it. Tested over USB only, not yet with a sampler.
+  to it. Tested over USB and with an ASR-10 (sixth report in
+  [06-field-reports.md](06-field-reports.md)); not with the classic EPS.
 
 ## Finding the board
 
-One board is one USB device with a serial interface and a disk. Tested on
+One board is one USB device with a serial interface and one disk for each
+drive that takes part. Tested on
 Windows 11 with [tools/find_device.py](tools/find_device.py), which needs no
 administrator rights and sends nothing to the board:
 
@@ -149,23 +151,33 @@ administrator rights and sends nothing to the board:
 2. **Disk**: among drive letters of type "removable", open `\\.\X:` with no
    access rights and send `IOCTL_STORAGE_QUERY_PROPERTY`
    (`StorageDeviceProperty`). The ZuluSCSI disk answers vendor `ZuluSCSI`,
-   product `RP2040`, and its serial number field holds the same USB serial
-   number as the port. That ties a drive letter to a serial port when several
-   boards are connected. This works while the disk has no media.
+   product `RP2040`. Its serial number field ties the drive letter to a
+   serial port when several boards are connected:
+   - one disk on the board: the field holds the port's USB serial number;
+   - more than one: the last character is replaced by the LUN number (seen
+     with two: `E66234B51F225620` and `E66234B51F225621`). The LUN number
+     is `lun` of the `@LUN` lines.
+
+   So compare all but the last character. A search for the exact serial
+   finds no disk once the card has a second removable drive; the Ensoniq app
+   and `find_device.py` both failed that way (seventh report in
+   [06-field-reports.md](06-field-reports.md)). This works while the disk
+   has no media.
 3. `IOCTL_STORAGE_GET_DEVICE_NUMBER` on the same handle gives N of
    `\\.\PhysicalDriveN`, if the tool prefers that path. It needs
    administrator rights; the drive letter does not.
 
 Seen in the tests: serial port `COM4` ("USB Serial Device"), disk
-"ZuluSCSI RP2040 USB Device", drive letter `F:`. None of these are fixed.
+"ZuluSCSI RP2040 USB Device", drive letter `F:`. With two drives: `H:` for
+LUN 0 and `I:` for LUN 1. None of these are fixed; keep every letter of the
+board and search again when one is gone.
 
 Not tested:
 
-- More than one participating image. Each becomes its own USB disk (LUN) with
-  its own drive letter. `find_device.py` lists the letters but does not know
-  which LUN is which; after `@take`, compare the disk size with the `sectors`
-  value of the reply, or take one drive at a time and see which letter gets
-  media.
+- Three or more participating drives, and a board whose USB serial number
+  ends in one of its LUN numbers. If the serial number does not settle which
+  letter is which LUN, compare the disk size after `@take` with the
+  `sectors` value of the reply.
 - Linux and macOS. The serial port should appear as `/dev/ttyACM*` or
   `/dev/cu.usbmodem*` and the disk as a whole-disk device; match them through
   the USB serial number in `/sys` or `ioreg`.

@@ -352,3 +352,103 @@ At the end the disk was put back to its state before the tests (the one changed 
 ### Attachments
 
 - reports/2026-11-28-eps-fw1708-t0.log (`@status` before and at the end), -t1.log (load, no take), -t2.log (take during a load), -t3.log (take at the start of a save), -t4.log (take in the second half of a save), -t5a.log (five loads back to back), -t5b.log (ten loads back to back)
+
+## 2026-12-04: ASR-10 with the 19:12 build: @images and @load work, a load waits for the sampler's LOAD to end
+
+- **Who**: the Ensoniq app session. Sent to the firmware session as a message and added here by it, text unchanged apart from this header.
+- **Firmware**: `2026.11.24-release 2026-12-04T19:12:35 git:356fbda`
+- **Board**: ZuluSCSI Mini RP2040
+- **SCSI host**: Ensoniq ASR-10, mod OS release 20
+- **PC**: Windows 11; a small serial script, and the app's MIDI hardware probe opening COM4 itself
+- **Card setup**: ID 0 = `RE0_asr_link.img` (removable, the app's link disk, handoff LUN 0), ID 4 = folder `RE4` with `test_classic_bank.img` and `Syntaur Supersoniq.img`, both with the FAT read-only attribute (handoff LUN 1). `zuluscsi.ini` as in 05-sampler-test.md.
+
+Bench: ZuluSCSI on the ASR-10, alone on its bus. The ASR-10 was power-cycled once after the flashes, before the tests. The ASR-10 was driven over MIDI (mod SELECT DEVICE, DISK REFRESH, LOAD, SAVE INSTRUMENT).
+
+### Results
+
+| Test | Result |
+|---|---|
+| `@status`, `@images 4` | as documented: two `@LUN` lines with `image=`, two `@IMG` lines, `@OK images id=4 count=2 folder=RE4` |
+| `@load 4 name=test_classic_bank.img`, then SELECT DEVICE 4 + LOAD entry 4 (HARP, 491 blocks) to button 5 | loaded in place, 1.4 s; `FILE LOADED` |
+| `@load 4 1` / `@load 4 name=…` | `@OK load` in 60-300 ms with the bus idle |
+| `@load 4 n=1` | `@ERR load id=4 reason=bad-argument` (my mistake: the form is `@load 4 1`), as documented |
+| `@load` sent 300 ms into a 1.4 s LOAD from ID 4 | **waited**: `@OK load` 1606 ms after it was sent (1.95 s into the load), after the load's last command + the quiet time. The load finished normally (right instrument on the button, `FILE LOADED`). |
+| Next disk operation on ID 4 after an `@load`, **with** DISK REFRESH | the ASR-10 reads the new image's directory: LOAD of an entry that is a directory on the new image is refused (SysEx status 4) |
+| The same **without** DISK REFRESH | the same: refused. The mod OS's LOAD reads the directory itself first, so it saw the new image; no stale directory, no wrong blocks, no hang. (A load started from the ASR-10's own panel, without the mod's LOAD, was not tried.) |
+| SAVE INSTRUMENT with ID 4 (a read-only image) as the storage device | refused by the ASR-10 before any write (SysEx status 12, as with PiSCSI SCRM + protect: the WP bit of MODE SENSE); nothing written |
+| After the tests: SELECT DEVICE 0, LOAD from the link disk | fine |
+
+No problems with the firmware were seen. With `EnableUnitAttention = 0` the ASR-10 is told nothing at an image change; with the mod's LOAD it does not need to be.
+
+### Not tried
+
+- `scsi-busy` for `@load`. No load from ID 4 lasted past `take_timeout_ms`; these images have no bank or instrument big enough.
+- Whether the ASR-10 needs a power cycle to see a newly appearing ID 4: it was power-cycled before the tests. By its ROM (study, "PiSCSI link device.md"), the device setup (INQUIRY etc.) runs at each SELECT DEVICE / DISK REFRESH and at the boot scan, so a new ID should be found without one.
+- CD-ROM drives, bin/cue folders, prefix-mode images.
+
+### Attachments
+
+- None. No log files came with the report.
+
+### Note from the firmware side
+
+- The 60-300 ms for `@OK load` is from sending the command on the PC to its reply. The 11 and 28 ms in `02-prototype-design.md` are on the board's clock, from the start of the load to `@OK load`.
+- After the tests the board answered `@status` with ID 4 holding `test_classic_bank.img` and both drives `owner=scsi`.
+
+## 2026-12-04: Two handoff drives on Windows: each USB disk has its own serial number, so a search by the board's USB serial finds no disk
+
+- **Who**: the Ensoniq app session. Sent to the firmware session as a message and added here by it. The firmware session repeated the serial number check on the same PC; its part is marked.
+- **Firmware**: `2026.11.24-release 2026-12-04T19:12:35 git:356fbda`
+- **Board**: ZuluSCSI Mini RP2040
+- **SCSI host**: Ensoniq ASR-10, mod OS release 20
+- **PC**: Windows 11; the Ensoniq Remote app
+- **Card setup**: as in the report before this one: ID 0 = `RE0_asr_link.img` (handoff LUN 0), ID 4 = folder `RE4` (handoff LUN 1)
+
+Nothing to change in the firmware.
+
+### Observations (app session)
+
+- The board's USB serial (registry `USB\VID_2E8A&PID_10D7\<serial>`) is `E66234B51F225629`.
+- The disks' serials (`IOCTL_STORAGE_QUERY_PROPERTY`, also `Get-Disk` `SerialNumber`) are `E66234B51F225620` for LUN 0 and `E66234B51F225621` for LUN 1: the last character replaced by the LUN number. With only `RE0` on the card the disk's serial was the USB serial itself.
+- Drive letters were given anew: LUN 0 moved from F: to H:, LUN 1 got I:.
+- A PC tool that finds the board's USB disk by the exact USB serial finds nothing once a second removable drive is on the card. The Ensoniq app did exactly that: its link check said the USB disk was not there, and a take timed out waiting for the medium.
+- The app's fix: it matches all but the last character, keeps every letter of the board, and rescans when a letter is gone.
+
+### The app's tests on the ASR-10 the same day (app session, summary only)
+
+- `@load` + `@take 4` + `@give 4` to read a library image's root directory over USB: 1.2-1.5 s per image (the 4 MB and the 101 MB image). What was read is spelled out under "Interpretation" below.
+- An instrument loaded in place from ID 4 right after: 2.6 s for the whole app operation, including `@load` and the drive switch back to ID 0.
+- The link drive's handovers interleaved with ID 4's (6 put/erase rounds, 4 loads): all passed.
+
+### Checked by the firmware session (same PC, same board, sampler idle)
+
+- `Get-Disk`: disk 3 "ZuluSCSI RP2040" serial `E66234B51F225620`, disk 4 serial `E66234B51F225621`. The composite device is `USB\VID_2E8A&PID_10D7\E66234B51F225629`. So the observation holds.
+- The disks' device instance IDs carry the whole USB serial and the LUN number: `USBSTOR\DISK&VEN_ZULUSCSI&PROD_RP2040&REV_2.0\9&254732A3&0&E66234B51F225629&0` (H:) and `...E66234B51F225629&1` (I:). That is a second way to tie a disk to a board.
+- F: now belongs to another USB device on this PC ("Generic STORAGE DEVICE", no media).
+- `tools/find_device.py` had the same fault as the app: with the two drives it printed `no USB disk found; is USBMediaHandoff = 1 set and a removable image present?`. Corrected to accept a serial that differs in the last character, and to print the LUN number. It now prints:
+
+  ```
+  board E66234B51F225629: serial port COM4
+    disk H: LUN 0 (\\.\PhysicalDrive3, ZuluSCSI RP2040) no media
+    disk I: LUN 1 (\\.\PhysicalDrive4, ZuluSCSI RP2040) no media
+  ```
+
+- Statement corrected: `04-app-integration.md`, "Finding the board", said the disk's "serial number field holds the same USB serial number as the port". That is so with one handoff drive only.
+
+### Interpretation (firmware session)
+
+- LUN 0 is `lun=0` of the `@LUN` lines (ID 0 here) and LUN 1 is `lun=1` (ID 4): in the USB tests of this build, the disk that got media after `@take 4` was I:.
+- The 1.2-1.5 s per image is not a read of the whole image. Asked, the app session answered: each operation was `@load 4 name=...` (skipped the first time, the image was in the drive already), `@take 4`, the wait for Windows to show the medium, the app's root directory listing (a handful of 512-byte blocks: the volume header, the ID and OS blocks, the root directory blocks), and `@give 4`. So the time is mostly the handover, and the data read is a few kB. The same holds for the 2.6 s instrument load: the PC read only directories over USB, and the ASR-10 read the instrument over SCSI.
+- Why Windows changes the serial was not looked up.
+
+### Not tried
+
+- Three or more handoff drives (whether the last character goes on with 2, 3, ...).
+- A board whose USB serial ends in a digit that is also one of its LUN numbers. `find_device.py` takes the last digit as the LUN number whenever a board has more than one disk.
+- Linux and macOS.
+- `scsi-busy` for `@load` (still).
+- The app's tests above were not repeated or checked by the firmware session.
+
+### Attachments
+
+- None. No log files came with the message.
