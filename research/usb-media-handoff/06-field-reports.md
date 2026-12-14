@@ -506,3 +506,42 @@ Before the card was prepared, the ASR was switched on with the board already run
 
 - [reports/2026-12-14-slim-asr10.log](reports/2026-12-14-slim-asr10.log): every serial line from the board with the time of day, and the app session's notes (`NOTE`). Paths to the app session's working folder are shortened to `<scratchpad>`.
 - Webcam photos of the ASR display were taken. They are not in the repository.
+
+## 2026-12-14: Hold build on the ASR-10: a sampler switched on while USB has the media boots once the media is given back
+
+- **Who**: the Ensoniq app session ran the tests and sent the results as a message. The firmware session built the change and checked the log. Each part is marked.
+- **Firmware**: `2026.11.24-release 2026-12-14T19:15:18 git:845320d-dirty`, the setting `USBMediaHandoffHoldTimeout` (see 02, "Holding a command until the media is back"). UF2 SHA-256 `ac7c79b79b0c01538980509236264ae7d19a1e76ba96095f066f170eb2d8790f`.
+- **Board**, **SCSI host**, **PC**: as in the report before this one (ZuluSCSI Pico Slim, ASR-10 with mod OS r20, Windows 11).
+- **Card setup**: as before, `zuluscsi.ini` plus `USBMediaHandoffHoldTimeout = 60000`. The ini was changed over USB with the console's `s` (SD card as USB drive), without taking the card out.
+
+### Results (app session)
+
+| Test | Result |
+|---|---|
+| 05 test 6 with the hold, give at the event | **pass**. `@take 0`, ASR switched on. 8.9-9.0 s after power-on (all three runs) the second READ CAPACITY gets `@EVENT scsi-wait id=0 cmd=0x25 timeout_ms=60000`. `@give 0`: `@EVENT scsi-wait-end id=0 result=given ms=2080`, the ASR boots normally, answers MIDI, shows `FILE 1 BLUES ORGAN`, and a LOAD right after ends with `FILE LOADED`. |
+| The same, give 30 s after the event | **pass**: `result=given ms=31976`, boot, MIDI and LOAD fine |
+| The same, no give | as expected: `result=timeout ms=60000` 68.6 s after power-on, then `Command 0x25 refused`, CHECK CONDITION 02/3A00 and `WATCHDOG TIMEOUT` 15 s later. The ASR hangs as without the setting; a power cycle with the media given back recovers it. |
+| 05 tests 2, 3, 9 | pass, as with the build before. LOAD and SAVE while taken get `DISK DRIVE NOT READY` (the TEST UNIT READY path, no `scsi-wait`). The first LOAD after `@give` again only re-reads the directory. |
+| App `zulu_link_hw_test`, `zulu_boot_hw_test` (delays 0, 2, 8 s) | pass. Their board lines are not in the log (the app held the port). |
+
+### Checked by the firmware session
+
+- After `result=given` the held command goes on: `DATA_IN`, `Total IN: 8`, `STATUS: 0 GOOD` for the READ CAPACITY, then TEST UNIT READY GOOD and the boot's READ(10)s, all within 20 ms of the give.
+- The two events and the give in the log, exactly as listed above. No `SDIO` or error line apart from the watchdog of the "no give" run.
+
+### Interpretation (firmware session)
+
+- The ASR-10's boot code waits for the phase after READ CAPACITY without a time limit (32 s seen), and takes the delayed answer as if nothing had happened. So the hang came from the refusal, not from the missing media.
+- The app gives back within about 3 s after a take whose sampler stops answering MIDI. With the setting on, a boot that meets a take now continues instead of hanging.
+
+### Not tried
+
+- The classic EPS and the EPS-16 Plus. The EPS's boot read is a READ(10); whether it waits as long is not known.
+- A host that resets the bus during the wait (`result=bus-reset`).
+- A Windows eject during the wait, instead of `@give`.
+- The hold during a take in the middle of a load: the take wait still prevents that case.
+
+### Attachments
+
+- [reports/2026-12-14-slim-asr10-hold.log](reports/2026-12-14-slim-asr10-hold.log): the board's serial lines and the app session's notes from 19:20:47, paths shortened to `<scratchpad>`.
+- Webcam photos of the display were taken. They are not in the repository.

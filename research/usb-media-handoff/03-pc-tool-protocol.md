@@ -184,6 +184,7 @@ the `[SCSI]` section, in milliseconds; the board reads them when it starts:
 ```ini
 USBMediaHandoffQuietTime = 500     ; pause the take waits for, 0 to 60000
 USBMediaHandoffTakeTimeout = 5000  ; how long it waits for that pause, 0 to 600000
+USBMediaHandoffHoldTimeout = 0     ; see "When the SCSI host wants the media", 0 to 3600000
 ```
 
 - `USBMediaHandoffQuietTime = 0` turns the wait off: the take is carried
@@ -363,6 +364,32 @@ These can arrive at any time and are not replies to a command:
 | `@EVENT io-error id=<id> count=<n>` | An SD card read or write for USB failed; `n` is the running total |
 | `@EVENT write-failed id=<id>` | The PC ejected the disk although an earlier write had not reached the SD card. The media went back anyway. |
 | `@EVENT write-lost id=<id> sectors=<n>` | Follows a revoke: `n` sectors that were written but not yet on the SD card were dropped |
+| `@EVENT scsi-wait id=<id> cmd=<opcode> timeout_ms=<ms>` | Only with `USBMediaHandoffHoldTimeout`: the SCSI host sent a command that needs the media (for example `0x25` READ CAPACITY) while USB has it, and is kept waiting. Give the media back to let it go on. |
+| `@EVENT scsi-wait-end id=<id> result=<r> ms=<n>` | The wait has ended after `n` ms. `given`: the media came back and the command was carried out. `timeout`: it was refused. `bus-reset`: the host reset the bus. |
+
+### When the SCSI host wants the media
+
+Normally a command that needs the media while USB has it is refused at once
+with NOT READY, MEDIUM NOT PRESENT. Some hosts cannot take that answer: an
+Ensoniq EPS or ASR-10 switched on while USB has the media hangs until it is
+switched off and on again.
+
+With `USBMediaHandoffHoldTimeout` set to a time in milliseconds, the board
+keeps the host waiting instead, for at most that long, and reports
+`@EVENT scsi-wait`. A tool that sees it should finish what it is doing and
+`@give` the media; the host's command then goes on and the host does not
+notice anything but the delay. If the time runs out, the command is refused
+as without the setting.
+
+- TEST UNIT READY is answered at once as before. A sampler that starts its
+  operations with it (an Ensoniq load or save) still sees
+  `DISK DRIVE NOT READY` and goes on working; no `scsi-wait` follows.
+- While the host waits, the serial commands and the USB disk keep working.
+  `@take`, `@images` and `@load` are carried out after the wait.
+- The SCSI bus is busy for the whole wait: no other drive on the bus can be
+  used meanwhile.
+- The host waits only if its driver has no timeout of its own. The ASR-10
+  booting waited 32 s and went on normally.
 
 ### Timing
 

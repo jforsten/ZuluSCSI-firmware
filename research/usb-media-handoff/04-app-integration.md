@@ -300,7 +300,11 @@ Things to know:
    restarted.** An EPS that starts without the media hangs at `ENSONIQ EPS`
    and does not recover when the media comes back; it has to be switched off
    and on again. If the tool finds `owner=usb` at start-up, give the media
-   back before telling the user anything else.
+   back before telling the user anything else. With
+   `USBMediaHandoffHoldTimeout` set on the card, the board keeps the sampler
+   waiting instead and reports `@EVENT scsi-wait`; giving the media back
+   then lets the sampler boot. A tool should give back as soon as it sees
+   that event.
 3. **Give back promptly.** The host has no disk between take and give. Do the
    work in one go; do not hold the media while waiting for user input.
 4. **Flush and close the disk before `@give`.** Anything the operating system
@@ -344,7 +348,7 @@ On the sampler's side (classic EPS, see the protocol file for the details):
 |---|---|---|
 | `DISK DRIVE NOT READY` | The sampler tried the disk while the PC had it. Harmless | Give the media back; the next attempt works |
 | `DISK NOT RESPONDING`, sampler slow for some seconds | The media was taken during a load | Give the media back, wait 15 s, load again |
-| Stuck at `ENSONIQ EPS` after power-on | The sampler was started while the PC had the media | Give the media back, then switch the sampler off and on |
+| Stuck at `ENSONIQ EPS` after power-on | The sampler was started while the PC had the media | Give the media back, then switch the sampler off and on. With `USBMediaHandoffHoldTimeout` set, giving back is enough (tested on an ASR-10) |
 | `PLEASE INSERT DISK` at every power-on | `EnableUnitAttention = 1` on the card | Set it to 0 |
 
 ## What to tell the user

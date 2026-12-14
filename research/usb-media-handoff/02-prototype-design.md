@@ -37,6 +37,7 @@ Optional, with their defaults:
 ```ini
 USBMediaHandoffQuietTime = 500     ; ms without SCSI commands before a take is carried out, 0 = no wait
 USBMediaHandoffTakeTimeout = 5000  ; ms a take waits for that before it answers scsi-busy
+USBMediaHandoffHoldTimeout = 0     ; ms a SCSI command that needs the media waits for a give, 0 = refused at once
 ```
 
 `EnableUnitAttention = 1` would tell the SCSI host about the media change
@@ -194,6 +195,35 @@ with `@ERR take ... reason=scsi-busy`. Both settings are read once, in
   then still separates operations by the default 500 ms.
 - A take that finds the media away from the SCSI host already (repeated
   `@take`) does not wait.
+
+### Holding a command until the media is back
+
+The wait above does not help a host that is switched on while USB has the
+media: its first commands come before anything can be given back. An
+Ensoniq sampler then reads without TEST UNIT READY first (the EPS a
+READ(10), the ASR-10 a READ CAPACITY), cannot take the refusal, and hangs
+until it is switched off and on.
+
+With `USBMediaHandoffHoldTimeout` above 0 such a command is not refused.
+`scsiDiskRefuseMediaAccess()` calls `usbHandoffHoldCommand()` first, which:
+
+- sends `@EVENT scsi-wait id=<id> cmd=<opcode> timeout_ms=<ms>`;
+- leaves the host waiting after the command phase: no REQ, BSY held. The
+  Ensoniq samplers wait for the next phase without a time limit;
+- runs a small loop meanwhile: the watchdog, `platform_poll()` (so serial
+  commands arrive), gives of any drive (`poll_request()` with takes left
+  waiting), and the USB transfers (`poll_usb_transfer()`). `@take`,
+  `@images` and `@load` wait until the bus is free again;
+- ends with `@EVENT scsi-wait-end id=<id> result=<r> ms=<held>`:
+  `given` (the command then runs normally), `timeout` (refused as before),
+  or `bus-reset` (the host reset the bus).
+
+Only commands that would be refused are held. TEST UNIT READY and the other
+commands on the allowed list answer as before, so an operation the sampler
+starts with TEST UNIT READY still gets `DISK DRIVE NOT READY` at once.
+
+The default is 0: refused at once, as before the setting existed. Tested on
+an ASR-10 with the RP2350 board (field report 2026-12-14, the hold build).
 
 ### Measured SCSI transfer rate
 
