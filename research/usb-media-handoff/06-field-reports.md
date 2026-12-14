@@ -452,3 +452,57 @@ Nothing to change in the firmware.
 ### Attachments
 
 - None. No log files came with the message.
+
+## 2026-12-14: RP2350 board (ZuluSCSI Pico 2 DaynaPORT) with an ASR-10: boots, and SCSI and USB use two images on the card at the same time without errors
+
+- **Who**: the Ensoniq app session ran the sampler side and the app's tests, and sent the results as messages. The firmware session prepared the card, wrote the boot disk, and checked the log. Each part is marked.
+- **Firmware**: `2026.11.24-release 2026-12-14T15:33:22 git:33119dd-dirty` (the code of commit 216b4f6), build `ZuluSCSI_Pico_2_DaynaPORT`
+- **Board**: ZuluSCSI Pico Slim, Pico 2 W (RP2350A), USB serial `9B4A9E701B4F5F54`. Termination is fixed on in hardware. The boot log says `DIP switch settings: debug log 0, termination 1` and `SCSI target/disk mode selected by DIP switch, acting as a SCSI disk`.
+- **SCSI host**: Ensoniq ASR-10, mod OS release 20, alone on its bus with the board
+- **PC**: Windows 11. The board on COM5, ID 0 as I: and ID 4 as J:. The app session's scripts (conc.py, t05.py, bootwatch.py) and the app's own hardware tests.
+- **Card setup**: 58 GB exFAT. ID 0 = `RE0_asr_link.img` (removable, 104,857,600 bytes, the ASR's link disk with mod OS r20b, handoff LUN 0). ID 4 = `ZP4_handoff_test.img` (Zip, number pattern, handoff LUN 1). `zuluscsi.ini`: `USBMediaHandoff = 1`, `EnableUnitAttention = 0`, `Debug = 1`, parity at its default (on).
+
+### Results
+
+| Test | Result |
+|---|---|
+| Boot from the board | **pass**. At power-on the ASR probes ID 4, then ID 0 (REQUEST SENSE, INQUIRY, REQUEST SENSE, READ CAPACITY, TEST UNIT READY, READ(10)), then boots the OS from ID 0. |
+| ID 0 written over USB (app session: its link image plus three large instruments) | 104,857,600 bytes in 166.6 s (about 630 kB/s), read back identical |
+| Baseline with USB idle | 9 loads (0.4-0.8 MB instruments), 0 bad, mean 4.3 s. One SAVE INSTRUMENT completed. ID 0 read back over USB, file system fine. |
+| **USB on ID 4 while the ASR loads and saves on ID 0** (07 items 4 to 6) | **pass**. USB: `test_image.py rewrite` of all 196,608 sectors, 165.9 s = 592 kB/s (676 kB/s with SCSI idle), then `verify`: `checked 196608 sectors, 0 wrong`. ASR meanwhile: 8 rounds of 3 loads and a SAVE INSTRUMENT; 24 loads, 0 bad, mean 4.4 s (max 5.6 s, the first); 8 saves, all `DISK COMMAND COMPLETED`, 12.7-13.5 s each. Afterwards ID 0 read over USB: file system check OK, the four instruments byte-identical to the copies taken after the baseline save. |
+| App `zulu_link_hw_test` | **pass**. Board and both drive letters found automatically. 6 put/erase/list rounds through take and give (4.2-5.6 s each); 4 LOADs of files put through the handover (0.8-2.0 s), plus the app's own load (3.5 s). |
+| App `zulu_boot_hw_test`, power-on delays 0, 2 and 8 s | **pass**, all three. During the boot the app's reads are refused with a message, exactly one take per boot met the boot and was given back, reads worked again at 25 s. |
+| 05 test 2 (sampler while taken) | **pass**. LOAD and SAVE: `DISK DRIVE NOT READY`, image hash unchanged. After `@give` the first LOAD returned result 0 but only re-read the directory (display `FILE 1 BLUES ORGAN`, no `FILE LOADED`). The next LOAD loaded normally. |
+| 05 test 3 (give back without change) | **pass**, the next LOAD worked |
+| 05 test 5 (change by the sampler) | **pass**, covered by the 9 saves read back over USB |
+| 05 test 9 (take during a LOAD of the 0.8 MB instrument) | **pass**. `@take` sent 1.0 s into the load answered after 2.56 s; sent at 2.3 s, after 1.22 s. Both answered after the load's end, and the loads completed. |
+| 05 test 6 (ASR switched on while ID 0 is taken) | **the known limit**, as with the classic EPS on the Mini. The ASR sends REQUEST SENSE and INQUIRY, then READ CAPACITY, which gets CHECK CONDITION 02/3A00, and it never takes that status byte. `WATCHDOG TIMEOUT, attempting bus reset` after 14 s (cdb 0x25, phase 6). The ASR stays at `PLEASE INSERT DISK` and is silent on MIDI, also after `@give`. A power cycle with the disk given back recovers it. |
+| First-boot failure repeated (ASR off, the board restarted with the cable attached, then the ASR on) | **boots normally** |
+| 05 test 7 (eject in Windows) | not done: Explorer's Eject froze card readers on this PC earlier the same day |
+
+### The first boot attempt (firmware session)
+
+Before the card was prepared, the ASR was switched on with the board already running. The board had been running since before the SCSI cable was moved to it from the PiSCSI, and the ASR may have been on during the swap. Its log shows `DBG BUS RESET` and then nothing: no selection and no command. The ASR showed `PLEASE INSERT DISK`. With the board restarted after the cable was attached, every boot worked, including the repeat above. Most likely cause: the cable attached while the board was powered. Not reproduced. Advice until then: attach the cable first, then power the board.
+
+### Checked by the firmware session
+
+- In the USB window on ID 4 (18:34:42-18:39:25) the log has 904 READ(10) and 440 WRITE(10) to ID 0, so the two sides really ran together.
+- At `@give 4` the firmware reports `SCSI ID 4, 196608 sectors written in 6144 SD card writes, 1957 of them from USB callbacks`. About a third of the USB writes went to the card from the USB interrupt while SCSI was busy. That is the path the bus guard exists for (07 item 6). The same counter was 0 in the USB-only write of ID 0.
+- No `SDIO`, `error`, `timeout` or parity line in the log apart from test 6's watchdog, `take_timeout_ms=` in `@OK status`, and the app session's own notes.
+- After the watchdog the board went on working: `@OK give id=0` 20 s later.
+
+### Statements in 01 to 05
+
+- `05-sampler-test.md`, "Preparing the card": "Copying it onto a card with plenty of free space normally achieves that". Not on this card. A 100 MB image written from Windows to the nearly empty exFAT card was in three pieces: Windows allocated it from the first free cluster, around `System Volume Information`. The board then answered `unavailable=not-contiguous`. Images created by the board from a `create <size> <name>.txt` file were contiguous. Corrected in 05.
+
+### Not tried
+
+- 05 test 7 (eject in Windows), see above.
+- Hot-plugging the SCSI cable to a running board, on purpose.
+- The Blaster and the Wide; this build only.
+- The app's tests (`zulu_link_hw_test`, `zulu_boot_hw_test`) held COM5 themselves, so their board lines are not in the log (18:46-18:50).
+
+### Attachments
+
+- [reports/2026-12-14-slim-asr10.log](reports/2026-12-14-slim-asr10.log): every serial line from the board with the time of day, and the app session's notes (`NOTE`). Paths to the app session's working folder are shortened to `<scratchpad>`.
+- Webcam photos of the ASR display were taken. They are not in the repository.

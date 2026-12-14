@@ -64,8 +64,13 @@ Do this with the card in a card reader.
    or rename it (for example to `handoff_test.bak`) if the new image uses
    ID 0, or reuse it as the blank image.
 
-   The file must be in one piece on the card. Copying it onto a card with
-   plenty of free space normally achieves that; test 0 checks it.
+   The file must be in one piece on the card; test 0 checks it. Copying it
+   onto a card with plenty of free space does not always achieve that: on an
+   exFAT card, Windows put a 100 MB image in three pieces (field report of
+   2026-12-14). The sure way is to let the board create the image: put an
+   empty file named `create 96M ZP0_<name>.img.txt` (Zip size; `100M` for
+   104,857,600 bytes) on the card, start the board once, then `@take` and
+   write the image's content over USB.
 
 2. **`zuluscsi.ini`** in the root of the card:
 
