@@ -878,6 +878,12 @@ void platform_late_init()
 
 #ifndef PIO_FRAMEWORK_ARDUINO_NO_USB
     Serial.begin();
+#ifdef PLATFORM_HAS_USB_MEDIA_HANDOFF
+    // Serial.write() sends only while TinyUSB sees DTR set, which a USB bus
+    // reset clears although the port is still open on the PC. Whether to
+    // send is decided by usb_serial_connected() before every write instead.
+    Serial.ignoreFlowControl(true);
+#endif
 #endif
     scsi_accel_rp2040_init();
 
@@ -1117,6 +1123,25 @@ void isr_hardfault(void)
 /* Debug logging and watchdog            */
 /*****************************************/
 
+#if defined(PLATFORM_HAS_USB_MEDIA_HANDOFF) && !defined(PIO_FRAMEWORK_ARDUINO_NO_USB)
+// The PC had the serial port open, and has not closed it since. A USB bus
+// reset clears TinyUSB's copy of the port's DTR line, and Windows does not
+// set it again while the port stays open, so bool(Serial) answers false until
+// the program on the PC reopens the port. The USB media handoff needs the
+// port across such a reset: a PC tool waits on it for "@EVENT scsi-wait" and
+// sends "@give" over it. Seen on a ZuluSCSI Pico Slim, with USB writes going
+// on, when the SCSI host on the bus was switched off.
+// Serial.dtr() is the core's copy of the last line state the host sent; a
+// bus reset leaves it alone, closing the port clears it.
+static volatile bool g_usb_port_was_open;
+
+// Called by TinyUSB when the device is unplugged (not on a bus reset)
+extern "C" void tud_umount_cb(void)
+{
+    g_usb_port_was_open = false;
+}
+#endif
+
 static bool usb_serial_connected()
 {
 #ifdef PIO_FRAMEWORK_ARDUINO_NO_USB
@@ -1133,6 +1158,22 @@ static bool usb_serial_connected()
     if (last_check_time == 0 || (uint32_t)(millis() - last_check_time) > 50)
     {
         connected = bool(Serial);
+#if defined(PLATFORM_HAS_USB_MEDIA_HANDOFF) && !defined(PIO_FRAMEWORK_ARDUINO_NO_USB)
+        if (connected)
+        {
+            g_usb_port_was_open = true;
+        }
+        else if (!Serial.dtr())
+        {
+            g_usb_port_was_open = false;
+        }
+        else if (g_usb_port_was_open && tud_ready())
+        {
+            // Still open on the PC, see g_usb_port_was_open. This also
+            // covers a check that found the USB mutex taken.
+            connected = true;
+        }
+#endif
         last_check_time = millis();
     }
 
