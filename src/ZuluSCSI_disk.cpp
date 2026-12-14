@@ -1414,6 +1414,13 @@ extern "C" int scsiDiskRefuseMediaAccess()
             break;
     }
 
+    // With USBMediaHandoffHoldTimeout set, the command waits for the media
+    // to come back instead, and goes on as usual if it does.
+    if (usbHandoffHoldCommand(img.scsiId & S2S_CFG_TARGET_ID_BITS, scsiDev.cdb[0]))
+    {
+        return 0;
+    }
+
     dbgmsg("------ Command ", scsiDev.cdb[0], " refused on ID ", (int)(img.scsiId & S2S_CFG_TARGET_ID_BITS),
            ", media is handed to USB");
     scsiDev.status = CHECK_CONDITION;

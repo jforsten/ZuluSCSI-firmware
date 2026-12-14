@@ -65,6 +65,11 @@ extern bool g_sdcard_present;
 #define HANDOFF_TAKE_QUIET_MAX_MS 60000
 #define HANDOFF_TAKE_TIMEOUT_MAX_MS 600000
 
+// Largest value of the setting USBMediaHandoffHoldTimeout. Its default, 0,
+// leaves the hold off: a media access command is refused at once while USB
+// has the media.
+#define HANDOFF_HOLD_TIMEOUT_MAX_MS 3600000
+
 // A serial command line is abandoned if its characters stop arriving.
 #define HANDOFF_LINE_TIMEOUT_MS 2000
 
@@ -174,6 +179,10 @@ static struct
 static uint32_t g_take_quiet_ms = HANDOFF_TAKE_QUIET_MS;
 static uint32_t g_take_timeout_ms = HANDOFF_TAKE_TIMEOUT_MS;
 static uint32_t g_operation_gap_ms = HANDOFF_TAKE_QUIET_MS;
+
+// How long a media access command of the SCSI host is held while USB has the
+// media, waiting for a give, before it is refused. 0: refused at once.
+static uint32_t g_hold_timeout_ms = 0;
 static handoff_lun_t g_handoff_luns[S2S_MAX_TARGETS];
 
 // Write-behind buffer: one run of consecutive sectors that USB has written
@@ -590,6 +599,7 @@ void usbHandoffInit()
     g_take_quiet_ms = read_time_setting("USBMediaHandoffQuietTime", HANDOFF_TAKE_QUIET_MS, HANDOFF_TAKE_QUIET_MAX_MS);
     g_take_timeout_ms = read_time_setting("USBMediaHandoffTakeTimeout", HANDOFF_TAKE_TIMEOUT_MS, HANDOFF_TAKE_TIMEOUT_MAX_MS);
     g_operation_gap_ms = g_take_quiet_ms ? g_take_quiet_ms : HANDOFF_TAKE_QUIET_MS;
+    g_hold_timeout_ms = read_time_setting("USBMediaHandoffHoldTimeout", 0, HANDOFF_HOLD_TIMEOUT_MAX_MS);
 
     g_handoff_lun_count = 0;
 
@@ -638,6 +648,11 @@ void usbHandoffInit()
            " @load <id> <n>|name=<file>");
     logmsg("USB media handoff: a take waits for ", (int)g_take_quiet_ms,
            " ms without SCSI commands to the drive, for at most ", (int)g_take_timeout_ms, " ms");
+    if (g_hold_timeout_ms)
+    {
+        logmsg("USB media handoff: while USB has the media, a SCSI command that needs it waits for a give,"
+               " for at most ", (int)g_hold_timeout_ms, " ms");
+    }
 }
 
 // True when the SCSI host has sent this ID no command for the quiet time of
@@ -922,6 +937,92 @@ void usbHandoffScsiCommand(int scsi_id)
     scsi_transfer_check();
 }
 
+// Carry out a waiting take or give of this LUN once its conditions are met.
+// With allow_take false a take is left waiting, untimed, for a later call.
+static void poll_request(handoff_lun_t &lun, image_config_t &img, bool allow_take)
+{
+    handoff_request_t request = lun.request;
+    if (request == HANDOFF_REQ_NONE)
+    {
+        lun.request_timed = HANDOFF_REQ_NONE;
+        return;
+    }
+
+    if (request == HANDOFF_REQ_TAKE && !allow_take)
+    {
+        return;
+    }
+
+    uint32_t now = millis();
+    if (lun.request_timed != request)
+    {
+        lun.request_time_ms = now;
+        lun.request_timed = request;
+    }
+    uint32_t waited = (uint32_t)(now - lun.request_time_ms);
+
+    if (request == HANDOFF_REQ_TAKE)
+    {
+        // Only taking the media away from the SCSI host has to wait
+        // for it to pause. If it is away already, nothing changes
+        // for that host.
+        bool quiet = img.usb_hold || scsi_id_quiet(lun.scsi_id, now);
+
+        if (quiet)
+        {
+            lun.request = HANDOFF_REQ_NONE;
+            lun.request_timed = HANDOFF_REQ_NONE;
+            do_take(lun);
+        }
+        else if (waited >= g_take_timeout_ms)
+        {
+            lun.request = HANDOFF_REQ_NONE;
+            lun.request_timed = HANDOFF_REQ_NONE;
+            logmsg("@ERR take id=", (int)lun.scsi_id, " reason=scsi-busy");
+        }
+    }
+    else
+    {
+        bool quiet = !lun.usb_owns ||
+                     (uint32_t)(now - lun.last_io_ms) >= HANDOFF_GIVE_QUIET_MS;
+
+        if (quiet || waited >= HANDOFF_GIVE_TIMEOUT_MS)
+        {
+            lun.request = HANDOFF_REQ_NONE;
+            lun.request_timed = HANDOFF_REQ_NONE;
+            do_give(lun, !quiet);
+        }
+    }
+}
+
+// Keep USB storage transfers moving: write buffered USB data to the card and
+// run the USB stack.
+static void poll_usb_transfer(bool usb_has_media)
+{
+    // Write buffered USB data to the card once no further step fits in the
+    // buffer, or when nothing has been added for a while. The USB host is
+    // sending the next step meanwhile.
+    if (g_wb.count > 0)
+    {
+        bool full = g_wb.count + g_wb.chunk > HANDOFF_WB_SECTORS;
+        bool idle = (uint32_t)(millis() - g_wb.last_append_ms) >= HANDOFF_WB_IDLE_MS;
+        if (full || idle)
+        {
+            wb_flush_from_main();
+        }
+    }
+
+    // A storage transfer is a chain of 4 kB steps, each started by the USB
+    // stack when the previous one has finished. Run the stack on every pass
+    // while a transfer is possible, so that a step does not sit waiting for
+    // the once-per-millisecond timer. Only while USB has media: the SCSI
+    // side keeps its usual timing the rest of the time.
+    if (usb_has_media)
+    {
+        platform_msc_handoff_task();
+    }
+}
+
 void usbHandoffPoll()
 {
     if (!g_commands_enabled) return;
@@ -975,80 +1076,74 @@ void usbHandoffPoll()
             logmsg("@EVENT io-error id=", (int)lun.scsi_id, " count=", (int)lun.io_errors_reported);
         }
 
-        handoff_request_t request = lun.request;
-        if (request == HANDOFF_REQ_NONE)
-        {
-            lun.request_timed = HANDOFF_REQ_NONE;
-        }
-        else
-        {
-            uint32_t now = millis();
-            if (lun.request_timed != request)
-            {
-                lun.request_time_ms = now;
-                lun.request_timed = request;
-            }
-            uint32_t waited = (uint32_t)(now - lun.request_time_ms);
-
-            if (request == HANDOFF_REQ_TAKE)
-            {
-                // Only taking the media away from the SCSI host has to wait
-                // for it to pause. If it is away already, nothing changes
-                // for that host.
-                bool quiet = img.usb_hold || scsi_id_quiet(lun.scsi_id, now);
-
-                if (quiet)
-                {
-                    lun.request = HANDOFF_REQ_NONE;
-                    lun.request_timed = HANDOFF_REQ_NONE;
-                    do_take(lun);
-                }
-                else if (waited >= g_take_timeout_ms)
-                {
-                    lun.request = HANDOFF_REQ_NONE;
-                    lun.request_timed = HANDOFF_REQ_NONE;
-                    logmsg("@ERR take id=", (int)lun.scsi_id, " reason=scsi-busy");
-                }
-            }
-            else
-            {
-                bool quiet = !lun.usb_owns ||
-                             (uint32_t)(now - lun.last_io_ms) >= HANDOFF_GIVE_QUIET_MS;
-
-                if (quiet || waited >= HANDOFF_GIVE_TIMEOUT_MS)
-                {
-                    lun.request = HANDOFF_REQ_NONE;
-                    lun.request_timed = HANDOFF_REQ_NONE;
-                    do_give(lun, !quiet);
-                }
-            }
-        }
+        poll_request(lun, img, true);
     }
 
     images_poll();
+    poll_usb_transfer(usb_has_media);
+}
 
-    // Write buffered USB data to the card once no further step fits in the
-    // buffer, or when nothing has been added for a while. The USB host is
-    // sending the next step meanwhile.
-    if (g_wb.count > 0)
+/*****************************************/
+/* Holding a SCSI command for a give     */
+/*****************************************/
+
+bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode)
+{
+    if (!g_handoff_active || g_hold_timeout_ms == 0) return false;
+
+    handoff_lun_t *lun = find_lun(scsi_id);
+    if (!lun) return false;
+    image_config_t &img = scsiDiskGetImageConfig(scsi_id);
+
+    // The SCSI host has sent the command and waits for the next phase. It
+    // is not answered until USB gives the media back, the host resets the
+    // bus, or the hold time runs out. Meanwhile only what a give needs runs
+    // here: serial commands, USB transfers and the give itself. Takes,
+    // "@images" and "@load" wait until the bus is free again.
+    logmsg("@EVENT scsi-wait id=", scsi_id, " cmd=", opcode, " timeout_ms=", (int)g_hold_timeout_ms);
+
+    uint32_t start = millis();
+    const char *result;
+    while (true)
     {
-        bool full = g_wb.count + g_wb.chunk > HANDOFF_WB_SECTORS;
-        bool idle = (uint32_t)(millis() - g_wb.last_append_ms) >= HANDOFF_WB_IDLE_MS;
-        if (full || idle)
+        platform_reset_watchdog();
+        platform_poll();
+
+        if (scsiDev.resetFlag)
         {
-            wb_flush_from_main();
+            result = "bus-reset";
+            break;
         }
+
+        bool usb_has_media = false;
+        for (int i = 0; i < g_handoff_lun_count; i++)
+        {
+            handoff_lun_t &other = g_handoff_luns[i];
+            poll_request(other, scsiDiskGetImageConfig(other.scsi_id), false);
+            if (other.usb_owns)
+            {
+                usb_has_media = true;
+            }
+        }
+
+        if (!img.usb_hold)
+        {
+            result = "given";
+            break;
+        }
+
+        if ((uint32_t)(millis() - start) >= g_hold_timeout_ms)
+        {
+            result = "timeout";
+            break;
+        }
+
+        poll_usb_transfer(usb_has_media);
     }
 
-    // A storage transfer is a chain of 4 kB steps, each started by the USB
-    // stack when the previous one has finished. Run the stack on every pass
-    // while a transfer is possible, so that a step does not sit waiting for
-    // the once-per-millisecond timer. Only while USB has media: the SCSI
-    // side keeps its usual timing the rest of the time.
-    if (usb_has_media)
-    {
-        platform_msc_handoff_task();
-    }
+    logmsg("@EVENT scsi-wait-end id=", scsi_id, " result=", result,
+           " ms=", (int)(uint32_t)(millis() - start));
+    return !img.usb_hold && !scsiDev.resetFlag;
 }
 
 /*****************************************/

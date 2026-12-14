@@ -57,6 +57,16 @@ void usbHandoffScsiCommand(int scsi_id);
 // usbHandoffScsiCommand() and usbHandoffPoll() notice its end.
 void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write);
 
+// The SCSI host sent a command that needs the media while USB has it. With
+// the setting USBMediaHandoffHoldTimeout, the command is held: the host is
+// left waiting after the command, "@EVENT scsi-wait" goes to the PC, and the
+// call returns when the media is given back, the host resets the bus or the
+// time runs out. Returns true if the media is back and the command can be
+// carried out; false if it is to be refused, which is also the answer when
+// the setting is off. Some hosts cannot cope with the refusal at all: an
+// Ensoniq sampler switched on while USB has the media hangs until power-off.
+bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode);
+
 // Feed one character from the USB serial port. Returns true if the character
 // belonged to an '@' command line and must not be handled as a menu key.
 bool usbHandoffSerialInput(char c);
@@ -113,6 +123,7 @@ static inline void usbHandoffInit() {}
 static inline void usbHandoffPoll() {}
 static inline void usbHandoffScsiCommand(int scsi_id) { (void)scsi_id; }
 static inline void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write) { (void)scsi_id; (void)bytes; (void)write; }
+static inline bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode) { (void)scsi_id; (void)opcode; return false; }
 static inline bool usbHandoffSerialInput(char c) { (void)c; return false; }
 static inline bool usbHandoffSerialLineOpen() { return false; }
 static inline void usbHandoffRevoke(int scsi_id) { (void)scsi_id; }
