@@ -35,7 +35,7 @@ The reason for all three is the same and is described in
 | Understand why it is built this way | [01-findings.md](01-findings.md) |
 | Understand or change the firmware | [02-prototype-design.md](02-prototype-design.md) |
 | Install the firmware | [firmware/README.md](firmware/README.md) |
-| Use it on an RP2350 board (Pico 2, Wide) | [07-rp2350-port.md](07-rp2350-port.md): ported and built, running on a Pico 2 W board, not tested yet; not on the Blaster |
+| Use it on an RP2350 board (Pico 2, Wide) | [07-rp2350-port.md](07-rp2350-port.md): ported and built; on a Pico 2 W board the USB-only tests pass, no SCSI host yet; not on the Blaster |
 
 ## Files
 
