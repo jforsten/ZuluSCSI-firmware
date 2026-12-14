@@ -37,6 +37,7 @@ The reason for all three is the same and is described in
 | Understand or change the firmware | [02-prototype-design.md](02-prototype-design.md) |
 | Install the firmware | [firmware/README.md](firmware/README.md) |
 | Use it on an RP2350 board (Pico 2, Wide) | [07-rp2350-port.md](07-rp2350-port.md): ported, built, and tested on a Pico 2 W board with an ASR-10, including SCSI and USB on two images at once; not on the Blaster |
+| Know whether the images could be reached over Wi-Fi instead of USB | [08-wifi-access-feasibility.md](08-wifi-access-feasibility.md): a study, not built |
 
 ## Files
 
@@ -49,6 +50,7 @@ The reason for all three is the same and is described in
 | `05-sampler-test.md` | Test procedure with a SCSI host attached |
 | `06-field-reports.md` | Findings from use outside the bench, added by whoever makes them |
 | `07-rp2350-port.md` | The port to RP2350 boards: why their SD card library needed hooks, the patched library in `lib/SDIO_RP2350`, build results, and what is left to find out with the board |
+| `08-wifi-access-feasibility.md` | Study, not implemented: reading and writing the images over Wi-Fi on Pico W boards, with the same take and give |
 | `firmware/` | The tested firmware build |
 | `tools/handoff.py` | Send one command (`status`, `take`, `give`) and print the reply |
 | `tools/handoff_console.py` | Keep the serial port open, record the log to a file, send commands |
