@@ -13,8 +13,8 @@ changes. They report themselves as
 | `ZuluSCSI_RP2040` | ZuluSCSI RP2040, Mini RP2040 | `a0fd61cc1a0d4eaa0793f2119be3d7418ea2f2c508144710627be91ded0513a5` | `2368b07afc0af5a7ef2e52f0cd69f76fdfe4e8810d52b73af37e3fd9c4d1f95e` | Mini RP2040: boots, `@status` |
 | `ZuluSCSI_Pico` | ZuluSCSI Pico with a Pico (RP2040) | `30c6a8cb3e3e5b3a72eaf9fdcf8bab037ffdd25a9250089acd708db34a844589` | `b756b1307cf88b3198cdf611bb3ac55ac21ecaf9a97d7430793f2bd79811a424` | no |
 | `ZuluSCSI_Pico_DaynaPORT` | ZuluSCSI Pico with a Pico W | `464a7c7221c10f202d3b29d6fd4bc97ea51baf5370baec84c5d862fc9280fa6e` | `25706f43e8fe1314f2fc298b4ade39b7ed8ea647131410b4d9db5e43f62c237e` | no |
-| `ZuluSCSI_Pico_2` | ZuluSCSI Pico with a Pico 2 (RP2350A) | `ab9618fed5ab0634c5635d0943db44709411ed1ccd125ed48abd27832a83af62` | `929ff103e9f30f584a534cd7088439def556ebcf6b6df5162e23b0d88585de59` | no |
-| `ZuluSCSI_Pico_2_DaynaPORT` | ZuluSCSI Pico with a Pico 2 W, such as the Pico Slim | `3c93449142193b0e6f40a0ccd6bd86ecede6620463457ac376e91f0310249a47` | `b1c9c0ba55ba6a6f81ddb0352dbe5647042b7d9083bd84c13447381b78b4dab1` | Pico Slim: boots, `@status` |
+| `ZuluSCSI_Pico_2` | ZuluSCSI Pico with a Pico 2 (RP2350A) | `ab9618fed5ab0634c5635d0943db44709411ed1ccd125ed48abd27832a83af62` | `929ff103e9f30f584a534cd7088439def556ebcf6b6df5162e23b0d88585de59` | Pico Slim (a Pico 2 W, not a Pico 2): boots, `@status`, USB handoff tests pass; console `s` does not work, see below |
+| `ZuluSCSI_Pico_2_DaynaPORT` | ZuluSCSI Pico with a Pico 2 W, such as the Pico Slim | `3c93449142193b0e6f40a0ccd6bd86ecede6620463457ac376e91f0310249a47` | `b1c9c0ba55ba6a6f81ddb0352dbe5647042b7d9083bd84c13447381b78b4dab1` | Pico Slim: boots, `@status`; installed from the SD card as well |
 
 File names: `<build environment>_handoff-prototype.uf2` and `.bin`.
 
@@ -24,8 +24,27 @@ File names: `<build environment>_handoff-prototype.uf2` and `.bin`.
   `b82f919`, the Mini with `aad6748`. This build only adds the `platform=`
   field. The two boards were started with it and answered `@status`; the
   sampler tests were not repeated.
-- `ZuluSCSI_Pico`, `ZuluSCSI_Pico_DaynaPORT` and `ZuluSCSI_Pico_2` have not
-  run on any board. They build, and the handoff is compiled into them.
+- `ZuluSCSI_Pico_2` ran on the Pico Slim on 2026-12-15. The Slim is a
+  Pico 2 W, so this is not a test on a plain Pico 2. Over USB only, no SCSI
+  host, on the pattern image at ID 4: `test_image.py verify` 0 wrong
+  (117 s), `rewrite` of all 196,608 sectors 671 kB/s, `mark`, give, take,
+  `verify --marked` 0 wrong, `unmark`, give, take, `verify` 0 wrong. The
+  same figures as the Slim's own build on 2026-12-14.
+- **`ZuluSCSI_Pico_2` on a Pico 2 W: the console's `s` (SD card as USB
+  drive) only restarts the board.** That build reads GPIO 24 to see whether
+  USB power is present (`platform_sense_msc()`). On a W board that pin
+  belongs to the wireless chip and reads low, so the board decides no
+  computer is attached and starts normally. `EnableUSBMassStorage` would
+  fail the same way. On a W board use the DaynaPORT build, which asks the
+  wireless chip instead. By the same code, `ZuluSCSI_Pico` on a Pico W
+  should behave the same; not tried.
+- `ZuluSCSI_Pico` and `ZuluSCSI_Pico_DaynaPORT` have not run on any board.
+  They build, and the handoff is compiled into them.
+- SD card install, 2026-12-15 on the Pico Slim: the
+  `ZuluSCSI_Pico_2_DaynaPORT` build, running, with its own `.bin` copied to
+  the card, restarted; the file was gone afterwards and no `.bad` file was
+  left, which is what the bootloader does after a successful install. The
+  bootloader's own lines are not in the serial log or `zululog.txt`.
 - Not here: `ZuluSCSI_BS2` (has the handoff, not asked for), `ZuluSCSI_Wide`
   (has it, no board to try), `ZuluSCSI_Blaster` (the handoff is left out:
   about 13 kB short of RAM), the GD32 boards (no handoff).
