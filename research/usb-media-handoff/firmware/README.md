@@ -1,39 +1,47 @@
 # Prototype firmware binaries
 
-Built firmware of the USB media handoff prototype for **ZuluSCSI RP2040**
-boards (PlatformIO environment `ZuluSCSI_RP2040`), kept here so the tested
-build does not depend on the `.pio` build folder.
+Built firmware of the USB media handoff prototype for ZuluSCSI boards with
+an RP2040 or RP2350, kept here so the tested builds do not depend on the
+`.pio` build folder. One `.uf2` and one `.bin` per PlatformIO build
+environment, all built 2026-12-14 21:53 from commit `48bf3d7` without local
+changes. They report themselves as
+`2026.11.24-release 2026-12-14T21:5x:xx git:48bf3d7` and end `@status` with
+`platform=<environment>`.
 
-| File | Use | SHA-256 |
-|---|---|---|
-| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `f68f45fdacb774e9ac7f7fee1e74292764f2e953517246788f1730ed02f2ee86` |
-| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `43b040bb66bbe2a8792b35755404414b95f88dfe818827841e7e95f8a839b93e` |
+| Build environment | Boards | `.uf2` SHA-256 | `.bin` SHA-256 | Run on a board |
+|---|---|---|---|---|
+| `ZuluSCSI_RP2040` | ZuluSCSI RP2040, Mini RP2040 | `a0fd61cc1a0d4eaa0793f2119be3d7418ea2f2c508144710627be91ded0513a5` | `2368b07afc0af5a7ef2e52f0cd69f76fdfe4e8810d52b73af37e3fd9c4d1f95e` | Mini RP2040: boots, `@status` |
+| `ZuluSCSI_Pico` | ZuluSCSI Pico with a Pico (RP2040) | `30c6a8cb3e3e5b3a72eaf9fdcf8bab037ffdd25a9250089acd708db34a844589` | `b756b1307cf88b3198cdf611bb3ac55ac21ecaf9a97d7430793f2bd79811a424` | no |
+| `ZuluSCSI_Pico_DaynaPORT` | ZuluSCSI Pico with a Pico W | `464a7c7221c10f202d3b29d6fd4bc97ea51baf5370baec84c5d862fc9280fa6e` | `25706f43e8fe1314f2fc298b4ade39b7ed8ea647131410b4d9db5e43f62c237e` | no |
+| `ZuluSCSI_Pico_2` | ZuluSCSI Pico with a Pico 2 (RP2350A) | `ab9618fed5ab0634c5635d0943db44709411ed1ccd125ed48abd27832a83af62` | `929ff103e9f30f584a534cd7088439def556ebcf6b6df5162e23b0d88585de59` | no |
+| `ZuluSCSI_Pico_2_DaynaPORT` | ZuluSCSI Pico with a Pico 2 W, such as the Pico Slim | `3c93449142193b0e6f40a0ccd6bd86ecede6620463457ac376e91f0310249a47` | `b1c9c0ba55ba6a6f81ddb0352dbe5647042b7d9083bd84c13447381b78b4dab1` | Pico Slim: boots, `@status` |
 
-- Built 2026-12-14 20:41 from commit `aad6748`, without local changes. The
-  firmware reports itself as
-  `2026.11.24-release 2026-12-14T20:41:11 git:aad6748`.
-- The `.uf2` is the build installed on the test board, a ZuluSCSI Mini
-  RP2040. Tested the same day with an Ensoniq ASR-10 (field report
-  "Mini RP2040 with the current build" in
-  [../06-field-reports.md](../06-field-reports.md)): the boot, a sampler
-  switched on while USB has the media with `USBMediaHandoffHoldTimeout`,
-  and the Ensoniq app's link, boot and hold tests. The `.bin` comes from
-  the same build but was not installed.
-- The classic Ensoniq EPS has not been used with it. The last build tested
-  with the EPS is the one of 2026-11-28 17:08, whose files are in commit
-  `1285fee`.
-- RP2350 boards need their own build (`ZuluSCSI_Pico_2_DaynaPORT` for the
-  Pico Slim tested on 2026-12-14); it is not kept here. Build it from the
-  same commit.
+File names: `<build environment>_handoff-prototype.uf2` and `.bin`.
+
+- The handoff code is the same as in the builds tested with an Ensoniq
+  ASR-10 on 2026-12-14 (field reports of that date in
+  [../06-field-reports.md](../06-field-reports.md)): the Pico Slim with
+  `b82f919`, the Mini with `aad6748`. This build only adds the `platform=`
+  field. The two boards were started with it and answered `@status`; the
+  sampler tests were not repeated.
+- `ZuluSCSI_Pico`, `ZuluSCSI_Pico_DaynaPORT` and `ZuluSCSI_Pico_2` have not
+  run on any board. They build, and the handoff is compiled into them.
+- Not here: `ZuluSCSI_BS2` (has the handoff, not asked for), `ZuluSCSI_Wide`
+  (has it, no board to try), `ZuluSCSI_Blaster` (the handoff is left out:
+  about 13 kB short of RAM), the GD32 boards (no handoff).
+- The classic Ensoniq EPS has not been used with any build since
+  2026-11-28 17:08 (files in commit `1285fee`).
 - Which build each report in
   [../06-field-reports.md](../06-field-reports.md) used: the first two the
   build of 02:12 (files in commit `25d685e`), the third the build of 14:52
   (files in commit `a7d13f8`), the fourth the build of 16:09 (files in
   commit `43b6514`), the fifth the build of 17:08 (files in commit
   `1285fee`), the sixth and the seventh the build of 2026-12-04 19:12
-  (files in commit `3357cc7`). The reports of 2026-12-14 name
-  their builds; the one on the Mini RP2040 used this build.
-- History of the builds kept here:
+  (files in commit `3357cc7`). The reports of 2026-12-14 name their
+  builds; the one on the Mini RP2040 used `aad6748` (files in commit
+  `f5ad697`).
+
+History of the RP2040 builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has
     the media. Reads about 16% faster.
@@ -57,18 +65,34 @@ build does not depend on the `.pio` build folder.
   - built 2026-12-04 19:12, in commit `3357cc7`: `@images <id>` lists the
     images a removable drive can hold and `@load` switches between them;
     `@status` reports each drive's image name.
-  - this build: the setting `USBMediaHandoffHoldTimeout` (a command that
-    needs the media waits for a give instead of being refused, with
-    `@EVENT scsi-wait`), `hold_timeout_ms` in `@status`, and the serial
-    port keeps reading commands after a USB bus reset.
+  - built 2026-12-14 20:41 from `aad6748`, in commit `f5ad697`: the setting
+    `USBMediaHandoffHoldTimeout` (a command that needs the media waits for
+    a give instead of being refused, with `@EVENT scsi-wait`),
+    `hold_timeout_ms` in `@status`, and the serial port keeps reading
+    commands after a USB bus reset. Tested on the Mini with an ASR-10.
+  - this build: `@status` ends with `platform=<build environment>`. From
+    here on the folder holds builds for five environments, not only the
+    RP2040.
 
 ## Installing
 
+- **USB**: send `u` then `y` on the serial console (all builds here, and
+  recent official firmware), or hold BOOTSEL while plugging the board in,
+  and copy the `.uf2` to the drive that appears. Its `INFO_UF2.TXT` says
+  `Board-ID: RPI-RP2` on an RP2040 and `Board-ID: RP2350` on an RP2350.
+  This replaces the bootloader as well.
 - **SD card**: copy the `.bin` to the root of the card and power the board
-  on. The bootloader installs it. This replaces the main firmware and keeps
-  the bootloader already on the board.
-- **USB**: hold BOOTSEL while plugging the board in, or send `u` then `y` on
-  the serial console of a recent firmware, and copy the `.uf2` to the drive
-  that appears. This replaces the bootloader as well.
+  on. The bootloader installs it and keeps itself. It accepts a file whose
+  name starts with its own build environment and ends in `.bin`, without
+  regard to case. **That is a prefix match, and the first match wins**: a
+  board running `ZuluSCSI_Pico` also accepts
+  `ZuluSCSI_Pico_DaynaPORT_….bin` and `ZuluSCSI_Pico_2_….bin` (RP2350
+  firmware), and `ZuluSCSI_Pico_2` accepts `ZuluSCSI_Pico_2_DaynaPORT_….bin`.
+  Put exactly one firmware file on the card and remove any other
+  `ZuluSCSI*.bin` first.
 
-Not for other boards. To go back, install an official release the same way.
+Pick the build for the board, not the chip alone: the build environment is
+in the `platform=` field of `@status`, in the USB product string (the board
+file's name, for example `ZuluSCSI Pico 2 DaynaPORT`), or in the line
+`Platform: …` at the top of the board's log. To go back, install an
+official release the same way.
