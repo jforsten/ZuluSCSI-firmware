@@ -1194,7 +1194,8 @@ static void serial_status()
     }
     logmsg("@OK status luns=", (int)g_handoff_lun_count,
            " take_quiet_ms=", (int)g_take_quiet_ms, " take_timeout_ms=", (int)g_take_timeout_ms,
-           " hold_timeout_ms=", (int)g_hold_timeout_ms);
+           " hold_timeout_ms=", (int)g_hold_timeout_ms,
+           " platform=", FIRMWARE_NAME_PREFIX);
 }
 
 // Parse the optional SCSI ID argument. Returns the LUN, or nullptr after

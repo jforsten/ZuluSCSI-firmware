@@ -95,7 +95,7 @@ exactly one participating drive.
 
 | Command | Reply on success | Meaning |
 |---|---|---|
-| `@status` | one `@LUN ...` line per drive, then `@OK status luns=<n> take_quiet_ms=<n> take_timeout_ms=<n> hold_timeout_ms=<n>` | List drives and who has the media |
+| `@status` | one `@LUN ...` line per drive, then `@OK status luns=<n> take_quiet_ms=<n> take_timeout_ms=<n> hold_timeout_ms=<n> platform=<env>` | List drives and who has the media |
 | `@take [id]` | `@OK take id=<id> sectors=<n> ro=<0\|1>` | Media goes to USB |
 | `@give [id]` | `@OK give id=<id>` | Media goes back to the SCSI host |
 | `@images <id>` | one `@IMG ...` line per image, then `@OK images id=<id> count=<n> folder=<folder>` | List the images that drive can hold |
@@ -377,7 +377,13 @@ switched off and on again.
 With `USBMediaHandoffHoldTimeout` set to a time in milliseconds, the board
 keeps the host waiting instead, for at most that long, and reports
 `@EVENT scsi-wait`. `@status` reports the setting as `hold_timeout_ms`, 0
-when it is off; firmware older than the setting leaves the field out. A tool that sees it should finish what it is doing and
+when it is off; firmware older than the setting leaves the field out.
+
+`platform=` at the end of the `@OK status` line names the PlatformIO build
+environment the firmware was built for, for example
+`platform=ZuluSCSI_Pico_2_DaynaPORT`. It is the same name an SD card
+firmware update file has to start with. Firmware before `platform=` was
+added leaves it out. A tool that sees it should finish what it is doing and
 `@give` the media; the host's command then goes on and the host does not
 notice anything but the delay. If the time runs out, the command is refused
 as without the setting.
