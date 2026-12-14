@@ -32,6 +32,36 @@
 #include <SdFat.h>
 #include <SdCard/SdCardInfo.h>
 
+// Optional hooks around every SdioCard method that uses the card.
+//
+// For an application that accesses the card from more than one context, for
+// example from a USB storage callback that runs in an interrupt. The hooks can
+// keep one access from starting in the middle of another, which would break
+// the transfer state kept here (m_curState, the prefetch). Define both in
+// sdio_rp2350_config.h:
+//
+// SDIO_SDFAT_ENTER() is called when such a method starts. It returns true if
+//                    SDIO_SDFAT_LEAVE() is to be called when the method returns.
+// SDIO_SDFAT_LEAVE() is called when the method returns.
+//
+// The methods call each other (readSectors() calls readStart() and readSector(),
+// for example). The hooks have to allow that: an inner call can find the bus
+// already taken by the outer one, and should then return false from
+// SDIO_SDFAT_ENTER() and go ahead.
+#if defined(SDIO_SDFAT_ENTER) && defined(SDIO_SDFAT_LEAVE)
+namespace {
+struct SdioSdFatGuard
+{
+    bool m_held;
+    SdioSdFatGuard(): m_held(SDIO_SDFAT_ENTER()) {}
+    ~SdioSdFatGuard() { if (m_held) { SDIO_SDFAT_LEAVE(); } }
+};
+}
+#define SDIO_SDFAT_GUARD() SdioSdFatGuard sdio_sdfat_guard
+#else
+#define SDIO_SDFAT_GUARD() do {} while (0)
+#endif
+
 static uint32_t g_sdio_ocr; // Operating condition register from card
 static uint32_t g_sdio_rca; // Relative card address
 static cid_t g_sdio_cid;
@@ -321,6 +351,7 @@ static void stop_transfer_before_reset()
 
 bool SdioCard::begin(SdioConfig sdioConfig)
 {
+    SDIO_SDFAT_GUARD();
     uint32_t reply;
     sdio_status_t status;
     
@@ -553,6 +584,7 @@ uint32_t SdioCard::errorLine() const
 
 bool SdioCard::isBusy() 
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState != IDLE_STATE)
     {
         stopTransmission(false);
@@ -580,6 +612,7 @@ bool SdioCard::readCSD(csd_t* csd)
 
 bool SdioCard::readSDS(sds_t* sds)
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState != IDLE_STATE)
     {
         stopTransmission(false);
@@ -797,6 +830,7 @@ static void prefetchRead(SdioCard *card, uint8_t *dst)
 
 bool SdioCard::readStart(uint32_t sector)
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState == READ_STATE)
     {
         if (m_curSector == sector && !prefetchBusy(this))
@@ -838,6 +872,7 @@ bool SdioCard::readStart(uint32_t sector)
 
 bool SdioCard::readData(uint8_t* dst)
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState != READ_STATE)
     {
         SDIO_ERRMSG("readData() called when not in READ_STATE", (int)m_curState, dst);
@@ -883,6 +918,7 @@ bool SdioCard::readData(uint8_t* dst)
 
 bool SdioCard::readStop()
 {
+    SDIO_SDFAT_GUARD();
     return stopTransmission(true);
 }
 
@@ -893,6 +929,7 @@ uint32_t SdioCard::sectorCount()
 
 uint32_t SdioCard::status()
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState != IDLE_STATE)
     {
         stopTransmission(true);
@@ -907,6 +944,7 @@ uint32_t SdioCard::status()
 
 bool SdioCard::stopTransmission(bool blocking)
 {
+    SDIO_SDFAT_GUARD();
     // It's normal to get no response to CMD12 (STOP_TRANSMISSION)
     // if there is no transmission in progress. Running a command
     // also forces the low level code back to CMD state machine
@@ -945,6 +983,7 @@ bool SdioCard::stopTransmission(bool blocking)
 
 bool SdioCard::syncDevice()
 {
+    SDIO_SDFAT_GUARD();
     return stopTransmission(true);
 }
 
@@ -958,6 +997,7 @@ uint8_t SdioCard::type() const
 
 bool SdioCard::writeStart(uint32_t sector)
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState == WRITE_STATE && m_curSector == sector)
     {
         SDIO_DBGMSG("Continuing multi-sector write", sector, 0);
@@ -988,6 +1028,7 @@ bool SdioCard::writeStart(uint32_t sector)
 
 bool SdioCard::writeData(const uint8_t* src)
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState != WRITE_STATE)
     {
         SDIO_ERRMSG("writeData() called when not in WRITE_STATE", (int)m_curState, src);
@@ -1025,6 +1066,7 @@ bool SdioCard::writeData(const uint8_t* src)
 
 bool SdioCard::writeStop()
 {
+    SDIO_SDFAT_GUARD();
     return stopTransmission(true);
 }
 
@@ -1040,6 +1082,7 @@ bool SdioCard::writeStop()
 
 bool SdioCard::erase(uint32_t firstSector, uint32_t lastSector)
 {
+    SDIO_SDFAT_GUARD();
     // Force the bus to a known-idle state before starting the erase
     // command sequence. isBusy() (used below to poll for erase completion)
     // has a side effect: if it's called while m_curState isn't IDLE_STATE,
@@ -1097,6 +1140,7 @@ bool SdioCard::erase(uint32_t firstSector, uint32_t lastSector)
 }
 
 bool SdioCard::cardCMD6(uint32_t arg, uint8_t* status) {
+    SDIO_SDFAT_GUARD();
     SDIO_DBGMSG("cardCMD6", arg, 0);
 
     if (m_curState != IDLE_STATE)
@@ -1143,6 +1187,7 @@ bool SdioCard::cardCMD6(uint32_t arg, uint8_t* status) {
 
 bool SdioCard::readSCR(scr_t* scr)
 {
+    SDIO_SDFAT_GUARD();
     if (m_curState != IDLE_STATE)
     {
         stopTransmission(false);
@@ -1178,6 +1223,7 @@ bool SdioCard::readSCR(scr_t* scr)
 
 bool SdioCard::writeSector(uint32_t sector, const uint8_t* src)
 {
+    SDIO_SDFAT_GUARD();
     const uint8_t *real_src = src;
     if (((uint32_t)src & 3) != 0)
     {
@@ -1224,6 +1270,7 @@ bool SdioCard::writeSector(uint32_t sector, const uint8_t* src)
 
 bool SdioCard::writeSectors(uint32_t sector, const uint8_t* src, size_t n)
 {
+    SDIO_SDFAT_GUARD();
     while (n > SDIO_MAX_BLOCKS_PER_REQ)
     {
         // Split large requests
@@ -1286,6 +1333,7 @@ bool SdioCard::writeSectors(uint32_t sector, const uint8_t* src, size_t n)
 
 bool SdioCard::readSector(uint32_t sector, uint8_t* dst)
 {
+    SDIO_SDFAT_GUARD();
     if (sector >= g_sdio_sector_count)
     {
         // The card does not send any data for these, so the read and its retry would
@@ -1342,6 +1390,7 @@ bool SdioCard::readSector(uint32_t sector, uint8_t* dst)
 
 bool SdioCard::readSectors(uint32_t sector, uint8_t* dst, size_t n)
 {
+    SDIO_SDFAT_GUARD();
     while (n > SDIO_MAX_BLOCKS_PER_REQ)
     {
         // Split large requests

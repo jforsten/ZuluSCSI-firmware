@@ -24,6 +24,13 @@
 // Critical messages are logged always
 #define SDIO_CRITMSG(txt, arg1, arg2) logmsg(txt, " ", (uint32_t)(arg1), " ", (uint32_t)(arg2))
 
+#ifdef PLATFORM_HAS_USB_MEDIA_HANDOFF
+// Bus guard for the USB media handoff, see sd_card_rp2350_handoff.cpp.
+// Needs the patched library in lib/SDIO_RP2350 (1.2.0 has no such hooks).
+#define SDIO_SDFAT_ENTER() platform_sd_bus_guard_enter()
+#define SDIO_SDFAT_LEAVE() platform_sd_bus_guard_leave()
+#endif
+
 // PIO block to use
 #define SDIO_PIO pio1
 #define SDIO_SM  0

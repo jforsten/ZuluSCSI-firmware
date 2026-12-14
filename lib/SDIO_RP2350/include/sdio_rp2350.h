@@ -294,6 +294,10 @@ sd_max_speed_callback_t rp2350_sdio_get_max_speed_callback(void);
 // When a transfer to/from buffer is detected, callback gets called during transfer.
 typedef void (*sd_callback_t)(uint32_t bytes_complete);
 void rp2350_sdio_sdfat_set_callback(sd_callback_t func, const uint8_t *buffer);
+
+// This version calls SDIO_SDFAT_ENTER() and SDIO_SDFAT_LEAVE() around every
+// SdioCard method that uses the card, if the configuration defines them.
+#define SDIO_SDFAT_HAS_ENTER_LEAVE_HOOKS 1
 #endif
 
 

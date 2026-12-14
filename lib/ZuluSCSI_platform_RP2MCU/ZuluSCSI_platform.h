@@ -334,8 +334,12 @@ extern SdSpiConfig g_sd_spi_config;
 
 // USB media handoff (src/ZuluSCSI_usb_handoff.h): USB access to a
 // removable-media image while SCSI emulation runs. It relies on hooks in the
-// built-in PIO SDIO driver, so it is only available where that driver is used.
-#if defined(PLATFORM_MASS_STORAGE) && defined(SD_USE_SDIO) && !defined(SD_USE_RP2350_SDIO) && !defined(PIO_FRAMEWORK_ARDUINO_NO_USB)
+// SDIO driver: the built-in one on RP2040 (sd_card_sdio.cpp), and on RP2350 the
+// SDIO_RP2350 library with its SDIO_SDFAT_ENTER/LEAVE hooks (lib/SDIO_RP2350,
+// sdio_rp2350_config.h, sd_card_rp2350_handoff.cpp).
+// Not on the Blaster: with its 16 kB write buffer and its code in RAM, the
+// handoff leaves that build about 13 kB short of RAM.
+#if defined(PLATFORM_MASS_STORAGE) && defined(SD_USE_SDIO) && !defined(PIO_FRAMEWORK_ARDUINO_NO_USB) && !defined(ZULUSCSI_BLASTER)
 #define PLATFORM_HAS_USB_MEDIA_HANDOFF 1
 
 // Register the USB storage interface with the given number of LUNs and route
@@ -355,6 +359,14 @@ void platform_sd_set_bus_guard(bool (*enter)(void), void (*leave)(void));
 // called. For SD card access that does not belong to the SCSI transfer the
 // callback was installed for.
 void platform_sd_callback_suspend(bool suspend);
+
+#ifdef SD_USE_RP2350_SDIO
+// Called by the SDIO_RP2350 library around every SdioCard method that uses
+// the card (SDIO_SDFAT_ENTER/LEAVE in sdio_rp2350_config.h). They run the
+// functions installed with platform_sd_set_bus_guard().
+bool platform_sd_bus_guard_enter(void);
+void platform_sd_bus_guard_leave(void);
+#endif
 #endif
 
 #endif

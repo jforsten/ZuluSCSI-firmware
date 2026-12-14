@@ -1,5 +1,16 @@
 # SDIO_RP2350: High performance SD-card access on RP2350 microcontroller
 
+> **This is a patched copy, used by the USB media handoff prototype.**
+> It is version 1.2.0 of https://github.com/rabbitholecomputing/SDIO_RP2350
+> (tag `1.2.0`, commit `7946074d`) with one addition: the optional hooks
+> `SDIO_SDFAT_ENTER()` and `SDIO_SDFAT_LEAVE()` around every `SdioCard`
+> method that uses the card (`src/sdfat_sdcard_rp2350.cpp`,
+> `include/sdio_rp2350_config_example.h`). Without them defined the library
+> behaves as 1.2.0. The RP2350 build environments in `platformio.ini` use this
+> copy instead of the git dependency. To be offered upstream; when upstream
+> has the hooks, go back to the git dependency and delete this folder. Why:
+> `research/usb-media-handoff/07-rp2350-port.md`.
+
 This library implements 4-bit SDIO mode access to SD, MicroSD and eMMC memories.
 It runs on RP2350 microcontroller and takes advantage of the PIO hardware to accelerate access.
 

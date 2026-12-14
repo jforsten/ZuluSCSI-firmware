@@ -26,6 +26,15 @@
 // Set to 0 to disable
 // #define SDIO_SDFAT_PREFETCH_BUFFER 2048
 
+// Hooks around every SdioCard method that uses the card, for applications
+// that access the card from more than one context (an interrupt, for example).
+// ENTER returns true if LEAVE is to be called when the method returns; it
+// must allow nested calls. See the comment in sdfat_sdcard_rp2350.cpp.
+// bool my_sd_enter(void);
+// void my_sd_leave(void);
+// #define SDIO_SDFAT_ENTER() my_sd_enter()
+// #define SDIO_SDFAT_LEAVE() my_sd_leave()
+
 // Number of retries for sector read/write
 // #define SDIO_MAX_RETRYCOUNT 1
 

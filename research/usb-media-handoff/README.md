@@ -35,7 +35,7 @@ The reason for all three is the same and is described in
 | Understand why it is built this way | [01-findings.md](01-findings.md) |
 | Understand or change the firmware | [02-prototype-design.md](02-prototype-design.md) |
 | Install the firmware | [firmware/README.md](firmware/README.md) |
-| Use it on an RP2350 board (Pico 2, Blaster, Wide) | [07-rp2350-port.md](07-rp2350-port.md): not possible yet, and what it takes |
+| Use it on an RP2350 board (Pico 2, Wide) | [07-rp2350-port.md](07-rp2350-port.md): ported and built, running on a Pico 2 W board, not tested yet; not on the Blaster |
 
 ## Files
 
@@ -47,7 +47,7 @@ The reason for all three is the same and is described in
 | `04-app-integration.md` | What a disk tool has to build on top of that protocol |
 | `05-sampler-test.md` | Test procedure with a SCSI host attached |
 | `06-field-reports.md` | Findings from use outside the bench, added by whoever makes them |
-| `07-rp2350-port.md` | Why the handoff is compiled out on RP2350 boards, what their SD card library allows, and what is left to do. From reading code; nothing built or run |
+| `07-rp2350-port.md` | The port to RP2350 boards: why their SD card library needed hooks, the patched library in `lib/SDIO_RP2350`, build results, and what is left to find out with the board |
 | `firmware/` | The tested firmware build |
 | `tools/handoff.py` | Send one command (`status`, `take`, `give`) and print the reply |
 | `tools/handoff_console.py` | Keep the serial port open, record the log to a file, send commands |
