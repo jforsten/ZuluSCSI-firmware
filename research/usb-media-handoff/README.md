@@ -1,4 +1,4 @@
-# USB media handoff for ZuluSCSI RP2040
+# USB media handoff for ZuluSCSI RP2040 and RP2350 boards
 
 Notes, tools and firmware for a prototype that lets a PC edit a disk image on
 a ZuluSCSI's SD card over USB while the board keeps emulating SCSI drives.
@@ -6,21 +6,22 @@ The image is emulated as a removable drive, and the "disk" is in one place at
 a time: with the SCSI host, or with the PC.
 
 The firmware change lives on the branch `feature/usb-media-handoff` of this
-repository. It is a prototype. It has been tested over USB on one board, and
-with one SCSI host: a classic Ensoniq EPS (2026-11-28, see
-[06-field-reports.md](06-field-reports.md)). With an ASR-10, changing a
-drive's image with `@images` and `@load` has been tested, and the Ensoniq
-app's own take and give rounds were reported to pass; the test procedure
-of `05` has not been run with it (2026-12-04, same file). With the EPS the
-handoff works when
-three rules are kept:
+repository. It is a prototype. Boards tested: a ZuluSCSI Mini RP2040 and a
+ZuluSCSI Pico Slim (RP2350). SCSI hosts tested: a classic Ensoniq EPS
+(2026-11-28) and an ASR-10 (2026-12-04 and 2026-12-14, with both boards);
+see [06-field-reports.md](06-field-reports.md). With these samplers the
+handoff works when three rules are kept:
 
 - `EnableUnitAttention = 0` in `zuluscsi.ini`. With 1 the EPS does not boot.
-- Take the media only while the sampler is idle. The current firmware
-  backs this up: a take waits until the sampler has paused, and is refused
-  with `scsi-busy` if it does not. Tested during a load and a save.
-- Do not switch the sampler on while the PC has the media, and do not take
-  the media while the sampler boots. Nothing in the firmware covers these.
+- Take the media only while the sampler is idle. The firmware backs this
+  up: a take waits until the sampler has paused, and is refused with
+  `scsi-busy` if it does not. Tested during a load and a save.
+- Do not switch the sampler on while the PC has the media. With the setting
+  `USBMediaHandoffHoldTimeout` the firmware covers this: the sampler waits,
+  the PC tool is told with `@EVENT scsi-wait`, and the sampler boots once
+  the media is given back. Tested on the ASR-10 with both boards; without
+  the setting (the default) the sampler hangs until it is switched off and
+  on.
 
 The reason for all three is the same and is described in
 [03-pc-tool-protocol.md](03-pc-tool-protocol.md), "What the SCSI host sees".

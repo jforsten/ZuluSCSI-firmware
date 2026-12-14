@@ -222,8 +222,9 @@ be switched off and on after the `@give`.
 With `USBMediaHandoffHoldTimeout = 60000` in `zuluscsi.ini` the board keeps
 the sampler waiting instead. Expected: `@EVENT scsi-wait id=0 cmd=...` a few
 seconds after power-on; after `@give`, `@EVENT scsi-wait-end id=0
-result=given` and the sampler boots. Passed on an ASR-10 (field report
-2026-12-14, the hold build), with the give at once and after 30 s.
+result=given` and the sampler boots. Passed on an ASR-10 with the Pico
+Slim and with the Mini RP2040 (field reports of 2026-12-14), with the give
+at once and after 30 s.
 
 ### 7. Give back by ejecting on the PC
 

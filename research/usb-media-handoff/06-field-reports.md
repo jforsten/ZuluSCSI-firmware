@@ -581,3 +581,42 @@ Before the card was prepared, the ASR was switched on with the board already run
 ### Attachments
 
 - [reports/2026-12-14-slim-serial-reset.log](reports/2026-12-14-slim-serial-reset.log): the board's lines and the app session's notes from 19:40, the failing runs, the diagnostic runs (`USB diag` lines) and the runs with b82f919. Paths shortened to `<scratchpad>`.
+
+## 2026-12-14: Mini RP2040 with the current build: the hold, the app's tests and no USB reset seen
+
+- **Who**: the Ensoniq app session ran the tests and sent the results as a message. The firmware session flashed the board, set up the ini and checked the log. Each part is marked.
+- **Firmware**: `2026.11.24-release 2026-12-14T20:41:11 git:aad6748`, the build now in [firmware/](firmware/README.md). It has the same handoff code as the Pico Slim's `b82f919`.
+- **Board**: ZuluSCSI Mini RP2040, USB serial `E66234B51F225629`, COM4. Flashed from the 2026-12-04 build with the console (`u`, `y`).
+- **SCSI host**: Ensoniq ASR-10, mod OS r20, alone on its bus with the Mini
+- **PC**: Windows 11; the app session's scripts and the Ensoniq app (branch with the hold support and the reopen rule)
+- **Card setup**: 29 GB FAT32. Handoff drives `RE0_asr_link.img` (ID 0), `RE2_link.img` (ID 2), `CDR-4_AS_Archive.iso` (ID 4, read-only), `RE5_e16_link.img` (ID 5). `zuluscsi.ini`: `USBMediaHandoff = 1`, `EnableUnitAttention = 0`, `Debug = 1`, `EnableParity = 0`, and `USBMediaHandoffHoldTimeout = 60000`, added by the firmware session through the console's SD-card mode (`s`), without taking the card out.
+
+### Results (app session)
+
+| Test | Result |
+|---|---|
+| Boot | The ASR-10 probes IDs 5, 4, 2, 0 and boots the first disk with its OS. `RE2_link.img` had one, so it booted from ID 2. The app session wrote its link image (Link_r20b plus three large instruments, sha256 `71d42e00…4e7f`) to ID 0 and ID 2 over USB, 166 s each, read back identical, and used ID 2 as the link. Boot: `FILE 1 BLUES ORGAN`. |
+| 05 test 6 with the hold, give at once | **pass**: `@EVENT scsi-wait id=2 cmd=0x25` 9.1 s after power-on, `result=given ms=2056`, boot and LOAD fine |
+| The same, give after 30 s | **pass**: `result=given ms=32011`, boot and LOAD fine |
+| App `zulu_hold_hw_test` (24 rounds of put 0.8 MB and erase on ID 2, the ASR-10 switched off and on mid-run) | **pass**, 2 of 2: all 48 operations, one give-back gap of about 9 s per run. The app's board check shows the hold as on. |
+| App `zulu_link_hw_test`, `zulu_boot_hw_test` (delays 0, 2, 8 s) | **pass** |
+| "cycle write ignore" (USB writes for 45 s, the ASR-10 switched off and on during them), 3 runs | **pass**: the event arrived live 14.2-14.5 s after the power cycle started, `@give` answered in 0.35-0.36 s after about 32 s more of writes. The slowest write 1.35-1.53 s. No sign of the USB reset seen with the Pico Slim. |
+
+### Checked by the firmware session
+
+- The log has the five holds with `result=given` (2056, 32011, 32187, 32007, 31820 ms) and no `WATCHDOG`, `@ERR`, SD or error line.
+- `@status` before the tests: four drives `owner=scsi`, `hold_timeout_ms=60000`.
+
+### Interpretation (firmware session)
+
+- The hold works the same on the RP2040, as expected from the shared code.
+- No USB reset in three runs on the Mini, against about one in four on the Pico Slim. Too few runs to say the Mini does not get it. Both boards take power from the SCSI bus; whether the difference comes from their power circuits is not known.
+
+### Not tried
+
+- The classic EPS and the EPS-16 Plus with this build.
+- The other images on the card (ID 4 CD image, ID 5) in the tests.
+
+### Attachments
+
+- [reports/2026-12-14-mini-asr10-hold.log](reports/2026-12-14-mini-asr10-hold.log): the board's lines and the app session's notes from 20:47, paths shortened to `<scratchpad>`.

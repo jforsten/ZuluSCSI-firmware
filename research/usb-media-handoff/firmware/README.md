@@ -6,32 +6,33 @@ build does not depend on the `.pio` build folder.
 
 | File | Use | SHA-256 |
 |---|---|---|
-| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `916513121895301cb1fcedd572945745a33567ea89f723a65f78d3e568ec1480` |
-| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `52e5162afd24901855f6c395212ef3d6219923009f8202976551e0cc372017a9` |
+| `ZuluSCSI_RP2040_handoff-prototype.bin` | SD card update | `f68f45fdacb774e9ac7f7fee1e74292764f2e953517246788f1730ed02f2ee86` |
+| `ZuluSCSI_RP2040_handoff-prototype.uf2` | USB bootloader (BOOTSEL) | `43b040bb66bbe2a8792b35755404414b95f88dfe818827841e7e95f8a839b93e` |
 
-- Built 2026-12-04 19:12 from commit `356fbda`. The firmware reports
-  itself as `2026.11.24-release 2026-12-04T19:12:35 git:356fbda`.
-- The `.uf2` is the build installed on the test board. It adds the
-  commands `@images` and `@load`, which have been checked over USB only
-  (see the last entry of "Test status" in
-  [../02-prototype-design.md](../02-prototype-design.md)) and, the same
-  day, with an Ensoniq ASR-10: image changes with `@load`, loads from both
-  drives, and a save refused on a read-only image (sixth report in
-  [../06-field-reports.md](../06-field-reports.md)). The app session
-  reported that the Ensoniq app's own take and give rounds on the ASR-10
-  passed with this build (seventh report, a summary without logs). **The
-  sampler tests of [../05-sampler-test.md](../05-sampler-test.md) have not
-  been repeated with this build**, and the classic Ensoniq EPS has not
-  been used with it. The last build tested that way is the one of
-  2026-11-28 17:08, whose files are in commit `1285fee`.
-  The `.bin` comes from the same build as the `.uf2` but was not
-  installed.
+- Built 2026-12-14 20:41 from commit `aad6748`, without local changes. The
+  firmware reports itself as
+  `2026.11.24-release 2026-12-14T20:41:11 git:aad6748`.
+- The `.uf2` is the build installed on the test board, a ZuluSCSI Mini
+  RP2040. Tested the same day with an Ensoniq ASR-10 (field report
+  "Mini RP2040 with the current build" in
+  [../06-field-reports.md](../06-field-reports.md)): the boot, a sampler
+  switched on while USB has the media with `USBMediaHandoffHoldTimeout`,
+  and the Ensoniq app's link, boot and hold tests. The `.bin` comes from
+  the same build but was not installed.
+- The classic Ensoniq EPS has not been used with it. The last build tested
+  with the EPS is the one of 2026-11-28 17:08, whose files are in commit
+  `1285fee`.
+- RP2350 boards need their own build (`ZuluSCSI_Pico_2_DaynaPORT` for the
+  Pico Slim tested on 2026-12-14); it is not kept here. Build it from the
+  same commit.
 - Which build each report in
   [../06-field-reports.md](../06-field-reports.md) used: the first two the
   build of 02:12 (files in commit `25d685e`), the third the build of 14:52
   (files in commit `a7d13f8`), the fourth the build of 16:09 (files in
   commit `43b6514`), the fifth the build of 17:08 (files in commit
-  `1285fee`), the sixth and the seventh this build.
+  `1285fee`), the sixth and the seventh the build of 2026-12-04 19:12
+  (files in commit `3357cc7`). The reports of 2026-12-14 name
+  their builds; the one on the Mini RP2040 used this build.
 - History of the builds kept here:
   - `a0a0d24`, tested 2026-11-27: first prototype.
   - `a003760`: services the USB stack on every main-loop pass while USB has
@@ -53,9 +54,13 @@ build does not depend on the `.pio` build folder.
     `USBMediaHandoffTakeTimeout`, and `@status` reports them
     (`take_quiet_ms`, `take_timeout_ms`). It reports itself as
     `2026-11-28T17:08:56 git:43b6514-dirty`.
-  - this build: `@images <id>` lists the images a removable drive can
-    hold and `@load` switches between them; `@status` reports each
-    drive's image name.
+  - built 2026-12-04 19:12, in commit `3357cc7`: `@images <id>` lists the
+    images a removable drive can hold and `@load` switches between them;
+    `@status` reports each drive's image name.
+  - this build: the setting `USBMediaHandoffHoldTimeout` (a command that
+    needs the media waits for a give instead of being refused, with
+    `@EVENT scsi-wait`), `hold_timeout_ms` in `@status`, and the serial
+    port keeps reading commands after a USB bus reset.
 
 ## Installing
 
