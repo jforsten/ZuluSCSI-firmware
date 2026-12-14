@@ -392,6 +392,35 @@ as without the setting.
 - The host waits only if its driver has no timeout of its own. The ASR-10
   booting waited 32 s and went on normally.
 
+### When the board goes quiet: reopen the port
+
+Windows can reset the board's USB connection while it is in use. It was seen
+on a ZuluSCSI Pico Slim when the SCSI host on the bus was switched off during
+USB writes (field report 2026-12-14, the serial port after a USB reset). The
+USB disk carries on: Windows retries the writes and they go through. The
+serial port does not fully recover:
+
+- Firmware before `b82f919` stops reading commands and sending lines until
+  the port is opened again.
+- From `b82f919` on the board goes on reading and carrying out commands. But
+  Windows stopped collecting what the board sends: replies and events wait
+  in the board until the port is opened again. Nothing is lost; they all
+  arrive, in order, after the reopen.
+
+So a tool should:
+
+1. Wait about 2 s for a reply (for `@take` and `@load`: `take_timeout_ms`
+   plus 2 s). Normal replies take 0.06 to 0.4 s. If none comes, close the
+   port, open it again, and go on waiting for the same reply. Do not send
+   the command again: it has most likely been carried out already. If still
+   unsure afterwards, ask with `@status`.
+2. While it has a drive, send `@status` every 2 to 3 s and treat a missing
+   reply the same way. That brings an `@EVENT scsi-wait` in within seconds,
+   well inside a typical `hold_timeout_ms`.
+
+Reopening is harmless: the board then sends what it had not sent yet, and
+on the first open after its start the log since the start.
+
 ### Timing
 
 - Commands are carried out between SCSI commands. With an idle SCSI bus the

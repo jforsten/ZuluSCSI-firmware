@@ -304,7 +304,10 @@ Things to know:
    `USBMediaHandoffHoldTimeout` set on the card, the board keeps the sampler
    waiting instead and reports `@EVENT scsi-wait`; giving the media back
    then lets the sampler boot. A tool should give back as soon as it sees
-   that event.
+   that event. While it has a drive it should send `@status` every 2 to 3 s
+   and reopen the port when a reply does not come within 2 s: after a USB
+   reset the board's replies and events only arrive after a reopen (see
+   "When the board goes quiet" in the protocol file).
 3. **Give back promptly.** The host has no disk between take and give. Do the
    work in one go; do not hold the media while waiting for user input.
 4. **Flush and close the disk before `@give`.** Anything the operating system
@@ -327,7 +330,8 @@ Things to know:
 
 | What happens | What it means | What to do |
 |---|---|---|
-| No reply within 15 s | Board busy with a long SCSI transfer, wrong port, or not the handoff firmware | Send `@status` once more; then report |
+| No reply within 2 s | Windows reset the board's USB connection, which stops the replies from reaching the PC until the port is reopened | Close and reopen the port, keep waiting for the same reply; do not resend the command |
+| No reply within 15 s, also after a reopen | Board busy with a long SCSI transfer, wrong port, or not the handoff firmware | Send `@status` once more; then report |
 | `@ERR take ... reason=<r>` | See the reason table in the protocol file | Report the reason in words; do not retry in a loop |
 | `@ERR take ... reason=scsi-busy` | The sampler used the drive for the 5 s the firmware waited. Nothing was changed | Tell the user the sampler is busy; try again when it has finished |
 | Media does not appear within 10 s of `@OK take` | Windows has not noticed, or the take was undone | `@status`; if `owner=usb`, keep polling; if `owner=scsi`, start over |

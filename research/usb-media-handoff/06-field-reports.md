@@ -545,3 +545,39 @@ Before the card was prepared, the ASR was switched on with the board already run
 
 - [reports/2026-12-14-slim-asr10-hold.log](reports/2026-12-14-slim-asr10-hold.log): the board's serial lines and the app session's notes from 19:20:47, paths shortened to `<scratchpad>`.
 - Webcam photos of the display were taken. They are not in the repository.
+
+## 2026-12-14: The serial port goes quiet after a USB reset during a hold; the board now keeps reading, and the PC tool reopens the port
+
+- **Who**: the Ensoniq app session found the problem and ran the tests, and sent the results as messages. The firmware session made the diagnostic build and the fix and checked the log. Each part is marked.
+- **Firmware**: `2026-12-14T19:37:43 git:fc83bc7` (the problem), a diagnostic build `20:02:55 git:fc83bc7-dirty`, and `20:14:52 git:b82f919` (the fix). UF2 SHA-256 of the last: `fa46eca8cdc13eca0b3e57267fd3fff748f2776ba709470cc8f723061bcff821`.
+- **Board**, **SCSI host**, **PC**, **Card setup**: as in the reports before this one, with `USBMediaHandoffHoldTimeout = 60000`.
+
+### Observations (app session)
+
+- With fc83bc7: during a hold with USB writes going on, the serial port stopped in both directions. No line or event reached the PC, `@give` got no reply, and the hold ran out. Everything came out at once, with its original board times, at the moment the PC opened the port again. The board times show that a `@give` sent while the port was open was carried out only at the reopen.
+- The failing runs had the ASR-10 switched off and on during the hold, with USB writes going on. Runs that only switched it on from off did not fail.
+- Diagnostic build, four runs: "cycle write", "on write", "cycle nowrite" (the script stops writing when the event arrives) pass. "cycle write ignore" (768 kB writes for 45 s whatever happens, the ASR switched off and on 1.5 s after the take) fails. The diagnostic line, 2.7 s after the take and before any hold: `USB diag (serial not connected): dtr=1 mounted=0 suspended=0 mount=2 umount=0 ...`. At the hold start 13 s later: `mounted=1 mount=3`. All 38 writes completed (1.44 s each).
+- With b82f919, "cycle write ignore" three times: two pass. In one, the board carried out the `@give` the moment it was sent, but its lines (the event, `@OK give`) reached the PC only at the next open.
+- The app then reopens the port when a reply is 2 s late and sends `@status` every 2.5 s while it has a drive. Its hold test (24 rounds of put and erase on the link drive, the ASR-10 switched off and on 5 to 11 s in) passes 3 of 3, all 48 operations each time, and the ASR-10 boots without another power cycle. `zulu_link_hw_test` and `zulu_boot_hw_test` pass.
+
+### Interpretation (firmware session)
+
+- `mounted=0` and then a third mount: the board went through a USB bus reset and was configured again. Windows reset the device. The storage writes were retried and went through.
+- TinyUSB clears its copy of the serial port's DTR line at a bus reset. Windows does not set it again while the port stays open. With fc83bc7, `bool(Serial)` then answered false, and the firmware treats that as "no program has the port open": it keeps its lines and does not read the '@' commands. The core's own copy of DTR (`Serial.dtr()`, changed only by the host's line-state requests) still said 1.
+- b82f919 counts the port as open while that copy says so and the device is configured, and lets `Serial.write()` ignore flow control. From then on the board read and carried out commands after the reset.
+- What is left is on the PC: after the reset Windows' serial driver no longer collects what the board sends. TinyUSB queues it (sending needs only a configured device, not DTR), and it all arrives once the port is reopened. A firmware way round would be to make the board reconnect to USB, which would also take the disk away in the middle of the writes. So the tool reopens the port (rule in 03, "When the board goes quiet").
+- The reset itself is not explained. It came during the ASR-10's power-off with USB writes going on, and not every time. The guess is electrical: the switched-off host on the shared SCSI cable disturbing the board's USB. Not examined.
+
+### Statements in 01 to 05
+
+- 03 and 04 had no rule for a board that stops answering apart from "send `@status` once more" after 15 s. Added: reopen the port after 2 s without a reply.
+
+### Not tried
+
+- Whether the reset also happens without the SCSI host being switched off, and with the board powered differently.
+- Other PCs and Windows versions, Linux and macOS (whether their serial drivers keep reading after a reset).
+- The RP2040 boards with this situation.
+
+### Attachments
+
+- [reports/2026-12-14-slim-serial-reset.log](reports/2026-12-14-slim-serial-reset.log): the board's lines and the app session's notes from 19:40, the failing runs, the diagnostic runs (`USB diag` lines) and the runs with b82f919. Paths shortened to `<scratchpad>`.
