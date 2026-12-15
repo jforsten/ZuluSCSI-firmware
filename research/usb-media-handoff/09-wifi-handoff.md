@@ -242,6 +242,8 @@ depending on where the board sat.
 | Writes, 4 pieces of 256 sectors in flight, with the fix below | 874 to 1111 kB/s per MB over 30 MB; ping meanwhile 4 to 33 ms, none lost |
 | The same with receive aggregation on (before the fix) | 5 to 35 kB/s after the first 1 to 2 MB; ping up to 1.8 s, 13 of 15 lost |
 | Board on a USB charger only, no PC: all of the above again over Wi-Fi | **pass**, no reconnects, the ASR never lost its drives |
+| Whole pattern image (96 MB) written back to ID 4, then `test 4 --speed` | written in 97.2 s, 1011 kB/s; **pass**, 0 wrong: read 1038 and 1051 kB/s, write 1034 kB/s |
+| Board and ASR switched on together, 5 times (a plain USB charger on the ASR's mains plug) | started every time; `@HELLO` by address 6.0 to 6.1 s after power-on and `zuluscsi.local` at 8.8 s, once 30.2 s and 32.9 s (cause not known); one join each, receive aggregation off, power saving off; the ASR found both drives every time |
 
 Not tested yet: `WiFiMediaHandoffKey`, a fixed address, Wi-Fi lost during a
 transfer (only a killed client was tested), the image change (`@load`) over
@@ -270,19 +272,24 @@ the network, other access points.
   <https://zine.r-massive.com/ensoniq-asr-sp-3-scsi-term-power-mod/>; not
   tried, and whether the Slim takes its power from that pin, and whether the
   ASR's 5 V has room for the Wi-Fi chip, is not known.
-- **Power the board before the ASR.** With a USB-C charger (Apple 75 W) the
-  board did not start when the ASR was already on, or when both got mains
-  power from the same switch, and stayed off until the SCSI cable was
-  unplugged. Likely cause: the ASR's own termination pulls the SCSI lines up,
-  some voltage leaks into the unpowered board and onto its USB power line,
-  and a USB-C supply does not switch on while it sees voltage there. Not
-  measured. Board first, then the ASR, always worked, also on the charger.
-- **SD card errors on the charger.** In both starts logged on the charger the
-  SD card stopped answering 5 to 10 s after the start, about when Wi-Fi had
-  joined; the firmware found it again 1.5 s later ("SD card removed, trying
-  to reinit", "reinit succeeded"). A start on the PC's USB showed none.
-  Suspected: noise or a ground difference between the charger and the ASR.
-  A SCSI command in that gap would fail. To try: another charger.
+- **With the Apple USB-C charger, power the board before the ASR.** On an
+  Apple 75 W USB-C charger the board did not start when the ASR was already
+  on, or when both got mains power from the same switch, and stayed off
+  until the SCSI cable was unplugged. Likely cause: the ASR's own termination
+  pulls the SCSI lines up, some voltage leaks into the unpowered board and
+  onto its USB power line, and a USB-C supply does not switch on while it
+  sees voltage there. Not measured. Board first, then the ASR, always worked
+  on that charger. A plain USB charger on the same mains plug as the ASR
+  started the board in 5 of 5 tries with both switched on together (see the
+  table), so the order matters only with USB-C supplies of this kind.
+- **SD card errors on the Apple charger.** In both starts logged on the Apple
+  charger the SD card stopped answering 5 to 10 s after the start, about
+  when Wi-Fi had joined; the firmware found it again 1.5 s later ("SD card
+  removed, trying to reinit", "reinit succeeded"). A start on the PC's USB
+  showed none. After each of the 5 starts on the plain charger `@status`
+  showed the card present (its log was not read, so a short gap would not
+  show). Suspected: noise or a ground difference between that charger
+  and the ASR. A SCSI command in that gap would fail.
 - **Anything on the network can connect.** A device at the router's address
   connected to port 4321 and closed again within 10 ms, probably a device
   scan. Without `WiFiMediaHandoffKey`, any device on the network can take and
