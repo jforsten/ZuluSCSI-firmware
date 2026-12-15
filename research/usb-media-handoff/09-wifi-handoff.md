@@ -109,8 +109,11 @@ The board sends one line as soon as the connection is up:
 | `@take <id>` | `@OK take id= sectors= ro=` | As on the serial port: waits for a pause in the SCSI host's commands. `@ERR take id= reason=usb-owns` if USB has the drive. |
 | `@give <id>` | `@OK give id=` | Gives back media of USB too, as the serial port can. |
 | `@images <id>`, `@load <id> ...` | as on the serial port | |
-| `@wifiscan` | `@WIFI channel= rssi= secure= ssid=` lines, `@OK wifiscan count=` | Networks in range, strongest ten. Drops the Wi-Fi link for about a second, so over Wi-Fi the reply may not arrive; meant for the serial port. |
-| `@wifistat` | `@OK wifistat frames= ... link=` | Counters for finding out why a transfer is slow: frames received, send failures, buffer use, main loop gaps. |
+| `@wifiscan` | `@WIFI channel= rssi= secure= ssid=` lines, `@OK wifiscan count=` | Networks in range, strongest ten. Drops the Wi-Fi link for about a second, so over Wi-Fi the reply may not arrive; meant for the serial port. It also restarts the chip's interface, which undoes `ampdu_rx 0`: the board rejoins by itself to set it again (see Firmware). Not during transfers. |
+| `@wifistat` | `@OK wifistat frames= ... link=` | Counters for finding out why a transfer is slow: frames received, send failures, buffer use, main loop gaps, and the chip's state: `pm=` (power saving, 0 = off), `rssi=`, `rate_kbps=`, `link_ups=` (associations since start), `ampdu_rx=`, `auto_rejoins=`. |
+| `@wifiget <name>` | `@OK wifiget name= value=` | Diagnostic: reads one of the Wi-Fi chip's settings (an "iovar", such as `ampdu_rx` or `roam_off`). |
+| `@wifiset <name> <value>` | `@OK wifiset name= value=` | Diagnostic: changes one, and remembers it for `@wifirejoin`. `@OK` only means the chip answered; read it back with `@wifiget`. Some settings (`ampdu_rx`) are only taken while the chip is down. Lost at the next start. |
+| `@wifirejoin` | `@WIFIVAR name= value=` lines, `@OK wifirejoin applied=` | Diagnostic: leaves the network, takes the chip down, applies the remembered settings, brings it up and joins again (about 4 s). The `@WIFIVAR` lines are the values the chip has afterwards. A connected client normally survives it, but not during a transfer. |
 | `@read <id> <lba> <count>` | `@DATA read id= lba= count= bytes=`, then `bytes` bytes of data, then `@OK read id= lba= count= crc32= ms=` | See below. |
 | `@write <id> <lba> <count>` followed at once by `count` × 512 bytes | `@OK write id= lba= count= crc32= ms=` | See below. |
 | `@quit` | `@OK quit`, then the board closes the connection | |
@@ -219,10 +222,30 @@ PC: Windows 11 on the same network. No SCSI host.
 | A second connection | replaces the first (which is reset); the drive stays with the network side |
 | Client gone without `@quit` | `@EVENT net-client-lost`, then 30.1 s later `@EVENT net-release id=4 reason=client-lost` and `@OK give id=4` |
 
-Not tested yet: with a SCSI host (the hold while the network client has the
-media, a take during SCSI activity), `WiFiMediaHandoffKey`, a fixed address,
-the Wi-Fi going away during a transfer, the image change (`@load`) over the
-network, other access points.
+### With the ASR-10
+
+2026-12-15 afternoon and evening: the Slim on an Ensoniq ASR-10 (SCSI ID 0 the
+ASR's boot disk, ID 4 the test image), the ASR mostly idle on its LOAD page.
+Clients: `tools/wifi_handoff.py`, stress scripts of the Ensoniq session, and
+the Ensoniq app's new Wi-Fi transport (`zuluscsi://wifi@zuluscsi.local/4`).
+Builds of 15:4x to 16:10 from this branch. Signal at the ASR -55 to -74 dBm,
+depending on where the board sat.
+
+| What | Result |
+|---|---|
+| Pattern test on ID 4 (`test 4`) | **pass**, 0 wrong; reads 943 and 975 kB/s |
+| The app writes an Ensoniq disk to ID 4 over Wi-Fi, the ASR loads from it | **pass**: format 0.7 s, a 788 kB instrument put in 0.9 s; the ASR loaded every file put; the app's own load path loaded too |
+| `@take` while the ASR loads from ID 4 | held, not refused: answered 1.2 to 3.6 s later, after the load; every load finished |
+| The ASR loads from ID 4 while the network has it | the ASR's READ CAPACITY is held (`@EVENT scsi-wait id=4 cmd=0x25`); after `@give` 12 s later `scsi-wait-end result=given`, and the ASR went on. Over USB the ASR got "not ready" instead |
+| Client killed in the middle of a `@write` | `net-client-lost reason=reset` 0.16 s later; 30.0 s later `net-release` and `@OK give`. Pieces before the cut on the card, the cut piece not at all (old data); the ASR loaded from the image afterwards |
+| Client reconnects within the 30 s | still `owner=net`; it finished the write and gave the drive back; no `net-release` came |
+| Writes, 4 pieces of 256 sectors in flight, with the fix below | 874 to 1111 kB/s per MB over 30 MB; ping meanwhile 4 to 33 ms, none lost |
+| The same with receive aggregation on (before the fix) | 5 to 35 kB/s after the first 1 to 2 MB; ping up to 1.8 s, 13 of 15 lost |
+| Board on a USB charger only, no PC: all of the above again over Wi-Fi | **pass**, no reconnects, the ASR never lost its drives |
+
+Not tested yet: `WiFiMediaHandoffKey`, a fixed address, Wi-Fi lost during a
+transfer (only a killed client was tested), the image change (`@load`) over
+the network, other access points.
 
 ### Found while testing
 
@@ -232,10 +255,34 @@ network, other access points.
   network at -62 dBm; the firmware's existing retry got through each time.
   The last four joined at the first attempt, 3 s after the start. Cause not
   known.
-- **Write speed depends on the Wi-Fi.** The board loses no frames and every
-  send succeeds (`@wifistat`), but frames lost on the way to it cost the PC
-  a retransmission timeout each. lwIP's TCP window is 8 segments, fixed in
-  the core's `lwipopts.h`; a larger one would help, and would cost RAM.
+- **Writes stalled with receive aggregation (A-MPDU) on.** Writes to the
+  board ran fast for 1 to 2 MB, then fell to 5 to 35 kB/s for as long as the
+  writing went on; reads were not affected. The board was idle meanwhile
+  (empty buffers, no errors, power saving off): only about 12 frames a
+  second reached it, and pings to it took up to 1.8 s. Switching off
+  background roaming scans did not help; switching off the chip's receive
+  aggregation (`ampdu_rx 0`) did, in an A/B run on the same access point.
+  The firmware now sets it at start. The bench numbers above (292 kB/s
+  whole-image writes) were the milder form of the same thing.
+- **The ASR-10 supplies no SCSI termination power.** Its SP-3 SCSI card
+  does not carry it on the DB25 (pin 25), so the board needs its own power:
+  USB from the PC, or a USB charger. A diode mod adds it, see
+  <https://zine.r-massive.com/ensoniq-asr-sp-3-scsi-term-power-mod/>; not
+  tried, and whether the Slim takes its power from that pin, and whether the
+  ASR's 5 V has room for the Wi-Fi chip, is not known.
+- **Power the board before the ASR.** With a USB-C charger (Apple 75 W) the
+  board did not start when the ASR was already on, or when both got mains
+  power from the same switch, and stayed off until the SCSI cable was
+  unplugged. Likely cause: the ASR's own termination pulls the SCSI lines up,
+  some voltage leaks into the unpowered board and onto its USB power line,
+  and a USB-C supply does not switch on while it sees voltage there. Not
+  measured. Board first, then the ASR, always worked, also on the charger.
+- **SD card errors on the charger.** In both starts logged on the charger the
+  SD card stopped answering 5 to 10 s after the start, about when Wi-Fi had
+  joined; the firmware found it again 1.5 s later ("SD card removed, trying
+  to reinit", "reinit succeeded"). A start on the PC's USB showed none.
+  Suspected: noise or a ground difference between the charger and the ASR.
+  A SCSI command in that gap would fail. To try: another charger.
 - **Anything on the network can connect.** A device at the router's address
   connected to port 4321 and closed again within 10 ms, probably a device
   scan. Without `WiFiMediaHandoffKey`, any device on the network can take and
@@ -256,12 +303,20 @@ network, other access points.
 - `src/ZuluSCSI_log.cpp`: a line hook, used to send the handoff's `@` lines
   to the client.
 - The build flag `ZULUSCSI_WIFI_HANDOFF`, so far only in
-  `ZuluSCSI_Pico_2_DaynaPORT`. Static RAM: 482,228 of 524,288 bytes, against
+  `ZuluSCSI_Pico_2_DaynaPORT`. Static RAM: 485,352 of 524,288 bytes, against
   381,632 without it. The difference is mostly lwIP's packet pool (37 kB),
   its heap (16 kB), the receive buffer (16 kB) and the sector buffer (8 kB).
 - **Wi-Fi power saving is turned off** when the link comes up. With it, the
   chip sleeps between beacons and the access point holds the board's data
   meanwhile: writes ran at 8 kB/s and ping took up to 0.8 s.
+- **No receive aggregation**: at start, before the join, the chip is taken
+  down, `ampdu_rx` set to 0 and brought up again (`@WIFIVAR name=ampdu_rx
+  value=0` in the log). Every 5 s the board reads it back; if something
+  undid it (`@wifiscan` does), it rejoins to set it again, at most once a
+  minute. The same 5 s check reads the power saving mode, the signal and
+  the link rate, turns power saving off again if it finds it on (`@wifiscan`
+  turns it on until the rejoin), and while a client moves data logs a line
+  with the frames and bytes of the last 5 s.
 - **Received data leaves lwIP at once**, into a 16 kB buffer of its own, so
   that the TCP window opens again while a piece goes to the card. Left in
   lwIP, it closed the window and writes ran at about 130 kB/s.

@@ -211,8 +211,8 @@ void logmsg_end()
     if (g_log_line_hook)
     {
         // Copy the message out of the ring buffer. Lines longer than the
-        // copy are cut; the hook only looks at short '@' lines.
-        static char line[MAX_FILE_PATH + 96];
+        // copy are cut; the longest '@' line is "@OK wifistat" (about 330).
+        static char line[MAX_FILE_PATH + 448];
         uint32_t len = g_logpos - g_log_line_start;
         if (len > LOGBUFSIZE) len = 0; // overwritten meanwhile
         if (len > sizeof(line) - 1) len = sizeof(line) - 1;

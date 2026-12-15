@@ -1388,6 +1388,16 @@ static void serial_execute(char *line)
         wifiHandoffStatCommand();
         return;
     }
+    if (strcasecmp(line, "@wifiget") == 0 || strcasecmp(line, "@wifiset") == 0)
+    {
+        wifiHandoffIovarCommand(strcasecmp(line, "@wifiset") == 0, arg);
+        return;
+    }
+    if (strcasecmp(line, "@wifirejoin") == 0)
+    {
+        wifiHandoffRejoinCommand();
+        return;
+    }
 
     if (!is_status && !is_take && !is_give && !is_images && !is_load)
     {

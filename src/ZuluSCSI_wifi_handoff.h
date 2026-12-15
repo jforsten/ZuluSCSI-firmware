@@ -65,6 +65,16 @@ void wifiHandoffScanCommand();
 // is slow. Maxima are reset by each call.
 void wifiHandoffStatCommand();
 
+// Diagnostic "@wifiget <iovar>" (set = false) and "@wifiset <iovar> <value>"
+// (set = true): read or change one of the Wi-Fi chip's settings. Answered
+// with "@OK wifiget|wifiset name=<iovar> value=<n>".
+void wifiHandoffIovarCommand(bool set, const char *arg);
+
+// Diagnostic "@wifirejoin": leave the network, take the chip down, apply the
+// "@wifiset" settings again (some are only taken while down), bring it up
+// and join. Answered with "@WIFIVAR" lines and "@OK wifirejoin applied=<n>".
+void wifiHandoffRejoinCommand();
+
 #else
 
 static inline void wifiHandoffInit() {}
@@ -74,5 +84,7 @@ static inline bool wifiHandoffConfigured() { return false; }
 static inline const char *wifiHandoffStatus() { return "off"; }
 static inline void wifiHandoffScanCommand() {}
 static inline void wifiHandoffStatCommand() {}
+static inline void wifiHandoffIovarCommand(bool set, const char *arg) { (void)set; (void)arg; }
+static inline void wifiHandoffRejoinCommand() {}
 
 #endif

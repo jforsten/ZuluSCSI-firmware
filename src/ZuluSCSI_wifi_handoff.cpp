@@ -179,6 +179,60 @@ static struct
 static bool g_scan_pending;
 static bool g_scan_to_net;
 
+// The Wi-Fi chip's own state, read every WIFI_HANDOFF_CHIP_CHECK_MS. An ioctl
+// lets received frames in while it waits for the answer, so it is only made
+// from wifiHandoffPoll() itself, never from inside a command.
+#define WIFI_HANDOFF_CHIP_CHECK_MS 5000
+#define WIFI_IOCTL_GET_RATE (12 << 1)   // WLC_GET_RATE, in 500 kbit/s units
+#define WIFI_IOCTL_GET_PM (85 << 1)     // WLC_GET_PM, 0 = no power saving
+static struct
+{
+    uint32_t last_ms;
+    int pm;             // -1 until read
+    int rssi;
+    int rate_kbps;
+    uint32_t pm_fixes;  // times power saving was found on and turned off again
+    uint32_t link_ups;  // associations since start
+    int ampdu_rx;       // -1 until read
+    uint32_t auto_rejoins;
+    uint32_t last_auto_rejoin_ms;
+    // Counters at the last check, for the per-period log line
+    uint32_t frames;
+    uint32_t frame_bytes;
+    uint32_t tx_frames;
+} g_chip = { 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0 };
+
+// "@wifiget <iovar>" / "@wifiset <iovar> <value>", carried out by wifiHandoffPoll()
+static struct
+{
+    bool pending;
+    bool set;
+    bool to_net;
+    char name[32];
+    uint32_t value;
+} g_iovar;
+
+// Chip settings applied while the chip is down, at start and by
+// "@wifirejoin" (some, such as ampdu_rx, are only taken then). "@wifiset"
+// adds to the list.
+//
+// ampdu_rx 0: no receive aggregation (A-MPDU). With it on, writes to the
+// board slid into a stall after 1-2 MB (5-35 kB/s, pings to the board up to
+// 1.8 s with 13 % lost); with it off they ran at about 940 kB/s, pings
+// 7-33 ms. Measured on the Pico 2 W at -65 to -68 dBm, A/B on the same AP.
+#define WIFI_HANDOFF_CHIP_VARS 6
+static struct
+{
+    char name[32];
+    uint32_t value;
+} g_chip_vars[WIFI_HANDOFF_CHIP_VARS] = { { "ampdu_rx", 0 } };
+static int g_chip_var_count = 1;
+static int chip_apply_vars(bool to_net, int *applied);
+
+// "@wifirejoin" asked, and whether the network client asked for it
+static bool g_rejoin_pending;
+static bool g_rejoin_to_net;
+
 /*****************************************/
 /* CRC-32 (IEEE 802.3, as zlib.crc32)    */
 /*****************************************/
@@ -292,6 +346,8 @@ static void link_hook(bool up)
 {
     if (up)
     {
+        g_chip.link_ups++;
+
         // No power saving: with it the chip sleeps between beacons, and the
         // access point holds data for the board meanwhile. Measured on the
         // Pico 2 W: writes to the board ran at 8 kB/s, ping took up to 0.8 s.
@@ -1086,6 +1142,13 @@ void wifiHandoffInit()
                g_key[0] ? ", key required" : ", no key");
     }
 
+    // The chip settings that are only taken while it is down, before the join
+    int applied;
+    if (chip_apply_vars(false, &applied) != 0)
+    {
+        logmsg("Wi-Fi media handoff: could not apply the Wi-Fi chip settings");
+    }
+
     platform_network_wifi_join(scsiDev.boardCfg.wifiSSID, scsiDev.boardCfg.wifiPassword, false);
 }
 
@@ -1108,10 +1171,287 @@ void wifiHandoffStatCommand()
            " step_max_ms=", (int)g_stat.step_max,
            " rcv_wnd=", pcb ? (int)pcb->rcv_wnd : -1, " snd_buf=", pcb ? (int)tcp_sndbuf(pcb) : -1,
            " ooseq=", (pcb && pcb->ooseq) ? 1 : 0, " rto=", pcb ? (int)pcb->rto : -1,
+           " pm=", g_chip.pm, " pm_fixes=", (int)g_chip.pm_fixes,
+           " rssi=", g_chip.rssi, " rate_kbps=", g_chip.rate_kbps,
+           " link_ups=", (int)g_chip.link_ups,
+           " ampdu_rx=", g_chip.ampdu_rx, " auto_rejoins=", (int)g_chip.auto_rejoins,
            " link=", wifiHandoffStatus());
     g_stat.rx_max = 0;
     g_stat.poll_gap_max = 0;
     g_stat.step_max = 0;
+}
+
+// Diagnostic: read or change one of the Wi-Fi chip's settings ("iovars",
+// such as roam_off, ampdu_rx or ampdu_ba_wsize) without building new
+// firmware. The answer comes from wifiHandoffPoll().
+void wifiHandoffIovarCommand(bool set, const char *arg)
+{
+    const char *command = set ? "wifiset" : "wifiget";
+    if (!g_running)
+    {
+        logmsg("@ERR ", command, " reason=disabled");
+        return;
+    }
+    if (g_iovar.pending)
+    {
+        logmsg("@ERR ", command, " reason=busy");
+        return;
+    }
+
+    char name[sizeof(g_iovar.name)];
+    size_t n = 0;
+    while (arg[n] != '\0' && arg[n] != ' ' && n < sizeof(name) - 1)
+    {
+        name[n] = arg[n];
+        n++;
+    }
+    name[n] = '\0';
+    const char *rest = arg + n;
+    while (*rest == ' ') rest++;
+
+    char *end = nullptr;
+    long value = set ? strtol(rest, &end, 0) : 0;
+    if (n == 0 || (arg[n] != '\0' && arg[n] != ' ') ||
+        (set && (end == rest || *end != '\0')))
+    {
+        logmsg("@ERR ", command, " reason=bad-argument");
+        return;
+    }
+
+    strcpy(g_iovar.name, name);
+    g_iovar.set = set;
+    g_iovar.value = (uint32_t)value;
+    g_iovar.to_net = usbHandoffReplyToNet();
+    g_iovar.pending = true;
+}
+
+// Diagnostic "@wifirejoin": leave the network, take the chip down, apply the
+// "@wifiset" settings, bring it up and join again. Carried out by
+// wifiHandoffPoll(); a client stays connected if the address stays the same.
+void wifiHandoffRejoinCommand()
+{
+    if (!g_running)
+    {
+        logmsg("@ERR wifirejoin reason=disabled");
+        return;
+    }
+    if (g_rejoin_pending || g_scan_pending)
+    {
+        logmsg("@ERR wifirejoin reason=busy");
+        return;
+    }
+    g_rejoin_to_net = usbHandoffReplyToNet();
+    g_rejoin_pending = true;
+}
+
+static uint32_t get_le32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static int chip_get_u32(uint32_t ioctl, uint32_t *value)
+{
+    uint8_t buf[4] = { 0 };
+    int ret = cyw43_ioctl(&cyw43_state, ioctl, sizeof(buf), buf, CYW43_ITF_STA);
+    *value = get_le32(buf);
+    return ret;
+}
+
+// ret 0 means the chip answered; the driver does not say whether it accepted
+// the setting, so a "@wifiset" is checked with a "@wifiget".
+static int chip_iovar(bool set, const char *name, uint32_t *value)
+{
+    uint8_t buf[sizeof(g_iovar.name) + 4];
+    size_t len = strlen(name) + 1;
+    memcpy(buf, name, len);
+    uint32_t v = set ? *value : 0;
+    buf[len] = v & 0xFF;
+    buf[len + 1] = (v >> 8) & 0xFF;
+    buf[len + 2] = (v >> 16) & 0xFF;
+    buf[len + 3] = (v >> 24) & 0xFF;
+    int ret = cyw43_ioctl(&cyw43_state, set ? CYW43_IOCTL_SET_VAR : CYW43_IOCTL_GET_VAR,
+                          len + 4, buf, CYW43_ITF_STA);
+    if (!set)
+    {
+        *value = get_le32(buf);
+    }
+    return ret;
+}
+
+static void iovar_poll()
+{
+    if (!g_iovar.pending)
+    {
+        return;
+    }
+    g_iovar.pending = false;
+
+    uint32_t value = g_iovar.value;
+    int ret = chip_iovar(g_iovar.set, g_iovar.name, &value);
+    char line[96];
+    if (ret != 0)
+    {
+        snprintf(line, sizeof(line), "@ERR %s name=%s reason=chip ret=%d",
+                 g_iovar.set ? "wifiset" : "wifiget", g_iovar.name, ret);
+    }
+    else
+    {
+        snprintf(line, sizeof(line), "@OK %s name=%s value=%ld",
+                 g_iovar.set ? "wifiset" : "wifiget", g_iovar.name, (long)(int32_t)value);
+
+        // Remember a setting for "@wifirejoin"
+        if (g_iovar.set)
+        {
+            int i = 0;
+            while (i < g_chip_var_count && strcmp(g_chip_vars[i].name, g_iovar.name) != 0) i++;
+            if (i < WIFI_HANDOFF_CHIP_VARS)
+            {
+                strcpy(g_chip_vars[i].name, g_iovar.name);
+                g_chip_vars[i].value = g_iovar.value;
+                if (i == g_chip_var_count) g_chip_var_count++;
+            }
+        }
+    }
+    logmsg(line);
+    if (g_iovar.to_net)
+    {
+        txt_send(line, strlen(line));
+    }
+}
+
+#define WIFI_IOCTL_SET_UP ((2 << 1) | 1)    // WLC_UP
+#define WIFI_IOCTL_SET_DOWN ((3 << 1) | 1)  // WLC_DOWN
+
+// Take the chip down, write the settings of g_chip_vars, bring it up again
+// and turn power saving off. Reports each setting as the chip has it, as
+// "@WIFIVAR" lines; returns 0 if the chip went down and up.
+static int chip_apply_vars(bool to_net, int *applied)
+{
+    uint8_t none[4] = { 0 };
+    int ret = cyw43_ioctl(&cyw43_state, WIFI_IOCTL_SET_DOWN, 0, none, CYW43_ITF_STA);
+    *applied = 0;
+    for (int i = 0; i < g_chip_var_count && ret == 0; i++)
+    {
+        uint32_t value = g_chip_vars[i].value;
+        if (chip_iovar(true, g_chip_vars[i].name, &value) == 0)
+        {
+            (*applied)++;
+        }
+    }
+    int ret_up = cyw43_ioctl(&cyw43_state, WIFI_IOCTL_SET_UP, 0, none, CYW43_ITF_STA);
+    cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
+
+    char line[96];
+    for (int i = 0; i < g_chip_var_count; i++)
+    {
+        uint32_t value = 0;
+        chip_iovar(false, g_chip_vars[i].name, &value);
+        snprintf(line, sizeof(line), "@WIFIVAR name=%s value=%ld", g_chip_vars[i].name, (long)(int32_t)value);
+        logmsg(line);
+        if (to_net) txt_send(line, strlen(line));
+    }
+    return (ret != 0) ? ret : ret_up;
+}
+
+static void rejoin_poll()
+{
+    if (!g_rejoin_pending)
+    {
+        return;
+    }
+    g_rejoin_pending = false;
+
+    logmsg("Wi-Fi media handoff: leaving the network to apply ", g_chip_var_count, " chip setting(s)");
+    link_hook(false);
+    cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+
+    int applied;
+    int ret = chip_apply_vars(g_rejoin_to_net, &applied);
+    char line[96];
+    if (ret != 0)
+    {
+        snprintf(line, sizeof(line), "@ERR wifirejoin reason=chip ret=%d", ret);
+    }
+    else
+    {
+        snprintf(line, sizeof(line), "@OK wifirejoin applied=%d", applied);
+    }
+    logmsg(line);
+    if (g_rejoin_to_net) txt_send(line, strlen(line));
+
+    platform_network_wifi_join(scsiDev.boardCfg.wifiSSID, scsiDev.boardCfg.wifiPassword, false);
+}
+
+// Every few seconds: read the chip's power saving, signal and speed, turn
+// power saving off again if something turned it on, and while a client is
+// connected log what came and went, so a slow transfer can be followed on
+// the serial port.
+static void chip_poll()
+{
+    uint32_t now = millis();
+    if ((uint32_t)(now - g_chip.last_ms) < WIFI_HANDOFF_CHIP_CHECK_MS ||
+        !netif_is_link_up(&g_netif))
+    {
+        return;
+    }
+    uint32_t period = g_chip.last_ms ? (uint32_t)(now - g_chip.last_ms) : 0;
+    g_chip.last_ms = now;
+
+    uint32_t value;
+    if (chip_get_u32(WIFI_IOCTL_GET_PM, &value) == 0)
+    {
+        g_chip.pm = (int)value;
+        if (value != 0)
+        {
+            g_chip.pm_fixes++;
+            logmsg("Wi-Fi media handoff: power saving was on again (PM ", (int)value, "), turning it off");
+            cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
+        }
+    }
+    // Something that restarts the chip's interface (a "@wifiscan" does)
+    // may undo the settings: rejoin to apply them again, at most once a minute
+    for (int i = 0; i < g_chip_var_count; i++)
+    {
+        if (strcmp(g_chip_vars[i].name, "ampdu_rx") != 0) continue;
+        if (chip_iovar(false, "ampdu_rx", &value) == 0)
+        {
+            g_chip.ampdu_rx = (int)value;
+            if (value != g_chip_vars[i].value && !g_rejoin_pending && !g_scan_pending &&
+                (g_chip.last_auto_rejoin_ms == 0 || (uint32_t)(now - g_chip.last_auto_rejoin_ms) > 60000))
+            {
+                g_chip.last_auto_rejoin_ms = now;
+                g_chip.auto_rejoins++;
+                logmsg("Wi-Fi media handoff: ampdu_rx is ", (int)value, ", rejoining to set it to ",
+                       (int)g_chip_vars[i].value);
+                g_rejoin_to_net = false;
+                g_rejoin_pending = true;
+            }
+        }
+    }
+
+    int32_t rssi;
+    if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0)
+    {
+        g_chip.rssi = rssi;
+    }
+    if (chip_get_u32(WIFI_IOCTL_GET_RATE, &value) == 0)
+    {
+        g_chip.rate_kbps = (int)(value * 500);
+    }
+
+    uint32_t frames = g_stat.frames - g_chip.frames;
+    uint32_t bytes = g_stat.frame_bytes - g_chip.frame_bytes;
+    uint32_t tx = g_stat.tx_frames - g_chip.tx_frames;
+    g_chip.frames = g_stat.frames;
+    g_chip.frame_bytes = g_stat.frame_bytes;
+    g_chip.tx_frames = g_stat.tx_frames;
+
+    if (g_s.pcb != nullptr && period > 0 && (frames > 50 || tx > 50))
+    {
+        logmsg("Wi-Fi media handoff: ", (int)period, " ms: rx ", (int)frames, " frames ",
+               (int)(bytes / 1024), " kB, tx ", (int)tx, " frames; pm=", g_chip.pm,
+               " rssi=", g_chip.rssi, " rate_kbps=", g_chip.rate_kbps);
+    }
 }
 
 void wifiHandoffScanCommand()
@@ -1236,6 +1576,9 @@ void wifiHandoffPoll(bool from_hold)
     uint32_t step = (uint32_t)(millis() - now);
     if (step > g_stat.step_max) g_stat.step_max = step;
     scan_poll();
+    iovar_poll();
+    rejoin_poll();
+    chip_poll();
 
     if (g_lost_pending && g_s.pcb == nullptr &&
         (uint32_t)(millis() - g_lost_ms) >= WIFI_HANDOFF_RELEASE_MS)
