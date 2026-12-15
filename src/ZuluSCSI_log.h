@@ -88,6 +88,12 @@ inline void log_raw()
 // into every call.
 void logmsg_start();
 void logmsg_end();
+
+// Called at the end of every logmsg() line with the message text, without
+// the time prefix and the line end. The hook must not log. NULL turns it off.
+// Used to pass '@' reply lines of the media handoff to a network client.
+typedef void (*log_line_hook_t)(const char *msg, size_t len);
+void log_set_line_hook(log_line_hook_t hook);
 bool dbgmsg_start();
 void dbgmsg_end();
 

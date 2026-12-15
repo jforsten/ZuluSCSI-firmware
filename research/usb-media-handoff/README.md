@@ -38,6 +38,7 @@ The reason for all three is the same and is described in
 | Install the firmware | [firmware/README.md](firmware/README.md) |
 | Use it on an RP2350 board (Pico 2, Wide) | [07-rp2350-port.md](07-rp2350-port.md): ported, built, and tested on a Pico 2 W board with an ASR-10, including SCSI and USB on two images at once; not on the Blaster |
 | Know whether the images could be reached over Wi-Fi instead of USB | [08-wifi-access-feasibility.md](08-wifi-access-feasibility.md): a study, not built |
+| Reach the images over Wi-Fi | [09-wifi-handoff.md](09-wifi-handoff.md): prototype on the branch `feature/wifi-handoff`, Pico 2 W only, tested without a SCSI host |
 
 ## Files
 
@@ -51,11 +52,13 @@ The reason for all three is the same and is described in
 | `06-field-reports.md` | Findings from use outside the bench, added by whoever makes them |
 | `07-rp2350-port.md` | The port to RP2350 boards: why their SD card library needed hooks, the patched library in `lib/SDIO_RP2350`, build results, and what is left to find out with the board |
 | `08-wifi-access-feasibility.md` | Study, not implemented: reading and writing the images over Wi-Fi on Pico W boards, with the same take and give |
+| `09-wifi-handoff.md` | The Wi-Fi media handoff prototype: settings, the TCP protocol (commands and sector data), test results |
 | `firmware/` | The tested firmware build |
 | `tools/handoff.py` | Send one command (`status`, `take`, `give`) and print the reply |
 | `tools/handoff_console.py` | Keep the serial port open, record the log to a file, send commands |
 | `tools/find_device.py` | Find the board's serial port and drive letter on Windows |
 | `tools/test_image.py` | Patterned test image, raw read and write checks, checksum of a disk |
+| `tools/wifi_handoff.py` | Client for the Wi-Fi media handoff: commands, sector read and write, backup, pattern test |
 
 The tools need Python 3 with `pyserial`.
 

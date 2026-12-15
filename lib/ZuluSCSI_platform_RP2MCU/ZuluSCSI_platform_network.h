@@ -44,6 +44,19 @@ int platform_network_send(uint8_t *buf, size_t len);
 bool platform_network_iface_check();
 // Tears down the interface, mainly used to turn off the LED on the RM2 Pico 1W/2W
 void platform_network_deinit();
+
+// Hooks for firmware code that runs its own IP stack on the Wi-Fi interface
+// instead of passing the frames to a SCSI network device (the Wi-Fi media
+// handoff). frame: called for every received Ethernet frame, from
+// platform_network_poll(); return true if the frame was taken, false to
+// pass it to the SCSI network device as usual. link: called when the Wi-Fi
+// association goes up (true) or down (false). Either may be NULL.
+typedef bool (*platform_network_frame_hook_t)(const uint8_t *frame, size_t len);
+typedef void (*platform_network_link_hook_t)(bool up);
+void platform_network_set_hooks(platform_network_frame_hook_t frame, platform_network_link_hook_t link);
+
+// MAC address of the Wi-Fi interface, 6 bytes
+const uint8_t *platform_network_mac();
 # ifdef __cplusplus
 }
 # endif

@@ -66,6 +66,7 @@
 #include "ZuluSCSI_msc_initiator.h"
 #include "ZuluSCSI_msc.h"
 #include "ZuluSCSI_usb_handoff.h"
+#include "ZuluSCSI_wifi_handoff.h"
 #include "ZuluSCSI_blink.h"
 #include "ZuluSCSI_buffer_control.h"
 #include "ZuluSCSI_audio.h"
@@ -1833,9 +1834,12 @@ static void reinitSCSI(bool power_on_with_sd)
       logmsg("A network SCSI device has been configured but cannot connect to the RM2 WiFi module");
     }
   }
-  else
+  else if (!wifiHandoffRunning())
   {
-    if (platform_network_supported() && scsiDev.boardCfg.wifiSSID[0] != '\0')
+    // The Wi-Fi media handoff uses the Wi-Fi itself; it starts later, with
+    // the USB media handoff, and must not be shut down when the images are
+    // reloaded.
+    if (platform_network_supported() && scsiDev.boardCfg.wifiSSID[0] != '\0' && !wifiHandoffConfigured())
     {
       logmsg("Wi-Fi SSID specified as \"", scsiDev.boardCfg.wifiSSID, "\", but no SCSI ID assigned to a network device");
       logmsg("Please create an empty file \"NEx.img\", where x is the SCSI ID of the network device, on the SD card");

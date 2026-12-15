@@ -52,6 +52,21 @@ static blink_connected_t g_blink_connected = BLINK_CONNECTED_OFF;
 static const char defaultMAC[] = { 0x00, 0x80, 0x19, 0xc0, 0xff, 0xee };
 
 static bool network_in_use = false;
+
+// See platform_network_set_hooks()
+static platform_network_frame_hook_t g_frame_hook = NULL;
+static platform_network_link_hook_t g_link_hook = NULL;
+
+void platform_network_set_hooks(platform_network_frame_hook_t frame, platform_network_link_hook_t link)
+{
+	g_frame_hook = frame;
+	g_link_hook = link;
+}
+
+const uint8_t *platform_network_mac()
+{
+	return cyw43_state.mac;
+}
 static bool g_wifi_reconnect = true;
 static char g_wifi_reconnect_ssid[32 + 1] = {0};
 static char g_wifi_reconnect_password[63 + 1] = {0};
@@ -625,6 +640,9 @@ int platform_network_wifi_channel()
 
 void cyw43_cb_process_ethernet(void *cb_data, int itf, size_t len, const uint8_t *buf)
 {
+	if (g_frame_hook && g_frame_hook(buf, len))
+		return;
+
 	scsiNetworkEnqueue(buf, len);
 }
 
@@ -638,6 +656,9 @@ void cyw43_cb_tcpip_set_link_down(cyw43_t *self, int itf)
 
 	logmsg("Link down from Wi-Fi SSID \"",  g_wifi_reconnect_ssid,"\" reconnecting");
 	g_wifi_reconnect = true;
+
+	if (g_link_hook)
+		g_link_hook(false);
 }
 
 void cyw43_cb_tcpip_set_link_up(cyw43_t *self, int itf)
@@ -658,6 +679,9 @@ void cyw43_cb_tcpip_set_link_up(cyw43_t *self, int itf)
 		g_blink_connected = BLINK_CONNECTED_ON;
 		g_wifi_reconnect = false;
 	}
+
+	if (g_link_hook)
+		g_link_hook(true);
 }
 
 }

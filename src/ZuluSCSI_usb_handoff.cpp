@@ -34,6 +34,7 @@
 #include "ZuluSCSI_disk.h"
 #include "ZuluSCSI_gap_layout.h"
 #include "ZuluSCSI_control_api.h"
+#include "ZuluSCSI_wifi_handoff.h"
 
 extern SdFs SD;
 extern bool g_sdcard_present;
@@ -92,7 +93,8 @@ enum handoff_request_t : uint8_t
 enum handoff_source_t : uint8_t
 {
     HANDOFF_SRC_SERIAL = 0,
-    HANDOFF_SRC_USB
+    HANDOFF_SRC_USB,
+    HANDOFF_SRC_NET     // the Wi-Fi media handoff's network client
 };
 
 struct handoff_lun_t
@@ -104,6 +106,12 @@ struct handoff_lun_t
     // on take and first on give. A USB callback runs to completion before the
     // main program continues, so it never sees a half-updated set.
     volatile bool usb_owns;
+
+    // The network client of the Wi-Fi media handoff has the media instead of
+    // USB. Like usb_owns, the SCSI host has lost it (img.usb_hold), but the
+    // USB host sees no media. Only used by the main program.
+    bool net_owns;
+
     uint32_t bgn_sector;
     uint32_t sector_count;
     bool writable;
@@ -218,6 +226,21 @@ static struct
 
 // "@images" waiting for the main loop: the SCSI ID, or -1.
 static int8_t g_images_request = -1;
+static handoff_source_t g_images_source;
+
+// Where the command line being carried out came from
+static handoff_source_t g_command_source = HANDOFF_SRC_SERIAL;
+
+// The reply being logged answers a command of the network client, so it goes
+// to that client as well as to the log. "@EVENT" lines go there anyway.
+static bool g_reply_net;
+
+struct ReplyScope
+{
+    bool saved;
+    explicit ReplyScope(bool net) : saved(g_reply_net) { g_reply_net = net; }
+    ~ReplyScope() { g_reply_net = saved; }
+};
 
 // "@load" waiting for the main loop. The image is given by its number in the
 // listing or by its name; once found, name and path are the image's.
@@ -225,6 +248,7 @@ static struct
 {
     bool pending;
     bool resolved;
+    handoff_source_t source;
     uint8_t id;
     int n;
     uint64_t size;
@@ -414,6 +438,8 @@ static void do_take(handoff_lun_t &lun)
 {
     int id = lun.scsi_id;
     image_config_t &img = scsiDiskGetImageConfig(id);
+    bool to_net = (lun.request_source == HANDOFF_SRC_NET);
+    ReplyScope reply(to_net);
 
     uint32_t bgn = 0;
     uint32_t count = 0;
@@ -421,6 +447,34 @@ static void do_take(handoff_lun_t &lun)
     if (reason)
     {
         logmsg("@ERR take id=", id, " reason=", reason);
+        return;
+    }
+
+    // One host away from the SCSI side at a time: USB or the network client
+    if (to_net ? lun.usb_owns : lun.net_owns)
+    {
+        logmsg("@ERR take id=", id, " reason=", to_net ? "usb-owns" : "net-owns");
+        return;
+    }
+
+    if (to_net)
+    {
+        if (!img.usb_hold)
+        {
+            img.ejected = true;
+            img.usb_hold = true;
+            scsiDiskPrefetchInvalidate(id);
+
+            lun.bgn_sector = bgn;
+            lun.sector_count = count;
+            lun.writable = img.file.isWritable();
+            lun.last_io_ms = millis();
+            lun.stat_sectors = 0;
+            lun.stat_writes = 0;
+            lun.stat_writes_callback = 0;
+        }
+        lun.net_owns = true;
+        logmsg("@OK take id=", id, " sectors=", (int)lun.sector_count, " ro=", lun.writable ? 0 : 1);
         return;
     }
 
@@ -463,6 +517,7 @@ static void do_give(handoff_lun_t &lun, bool forced)
 {
     int id = lun.scsi_id;
     image_config_t &img = scsiDiskGetImageConfig(id);
+    ReplyScope reply(lun.request_source == HANDOFF_SRC_NET);
 
     // Everything USB wrote has to be on the card before the SCSI host gets
     // the media back.
@@ -475,7 +530,8 @@ static void do_give(handoff_lun_t &lun, bool forced)
     if (lun.stat_writes > 0)
     {
         logmsg("USB media handoff: SCSI ID ", id, ", ", (int)lun.stat_sectors, " sectors written in ",
-               (int)lun.stat_writes, " SD card writes, ", (int)lun.stat_writes_callback, " of them from USB callbacks");
+               (int)lun.stat_writes, " SD card writes, ", (int)lun.stat_writes_callback, " of them from USB callbacks",
+               lun.net_owns ? " (over the network)" : "");
         lun.stat_sectors = 0;
         lun.stat_writes = 0;
         lun.stat_writes_callback = 0;
@@ -490,8 +546,9 @@ static void do_give(handoff_lun_t &lun, bool forced)
         return;
     }
 
-    // USB loses the media first.
+    // USB or the network client loses the media first.
     lun.usb_owns = false;
+    lun.net_owns = false;
 
     if (img.usb_hold)
     {
@@ -525,9 +582,10 @@ static void do_give(handoff_lun_t &lun, bool forced)
 static void revoke_lun(handoff_lun_t &lun, const char *reason)
 {
     image_config_t &img = scsiDiskGetImageConfig(lun.scsi_id);
-    bool had_media = lun.usb_owns || img.usb_hold;
+    bool had_media = lun.usb_owns || lun.net_owns || img.usb_hold;
 
     lun.usb_owns = false;
+    lun.net_owns = false;
     lun.request = HANDOFF_REQ_NONE;
     lun.request_timed = HANDOFF_REQ_NONE;
     img.usb_hold = false;
@@ -653,6 +711,9 @@ void usbHandoffInit()
         logmsg("USB media handoff: while USB has the media, a SCSI command that needs it waits for a give,"
                " for at most ", (int)g_hold_timeout_ms, " ms");
     }
+
+    // The same images over Wi-Fi, if WiFiMediaHandoff is set
+    wifiHandoffInit();
 }
 
 // True when the SCSI host has sent this ID no command for the quiet time of
@@ -778,6 +839,7 @@ static void images_poll()
     {
         int id = g_images_request;
         g_images_request = -1;
+        ReplyScope reply(g_images_source == HANDOFF_SRC_NET);
         do_images(id);
     }
 
@@ -786,6 +848,7 @@ static void images_poll()
         return;
     }
 
+    ReplyScope reply(g_load.source == HANDOFF_SRC_NET);
     int id = g_load.id;
     image_config_t &img = scsiDiskGetImageConfig(id);
     uint32_t now = millis();
@@ -825,15 +888,15 @@ static void images_poll()
         g_load.time_ms = now;
     }
 
+    handoff_lun_t *lun = find_lun(id);
     if (img.usb_hold)
     {
         // Loading another image would take this one away from the USB host
         g_load.pending = false;
-        logmsg("@ERR load id=", id, " reason=usb-owns");
+        logmsg("@ERR load id=", id, " reason=", (lun && lun->net_owns) ? "net-owns" : "usb-owns");
         return;
     }
 
-    handoff_lun_t *lun = find_lun(id);
     if (lun && lun->request != HANDOFF_REQ_NONE)
     {
         // A take or give of this drive goes first
@@ -978,6 +1041,7 @@ static void poll_request(handoff_lun_t &lun, image_config_t &img, bool allow_tak
         {
             lun.request = HANDOFF_REQ_NONE;
             lun.request_timed = HANDOFF_REQ_NONE;
+            ReplyScope reply(lun.request_source == HANDOFF_SRC_NET);
             logmsg("@ERR take id=", (int)lun.scsi_id, " reason=scsi-busy");
         }
     }
@@ -1058,7 +1122,7 @@ void usbHandoffPoll()
         // The image USB owns must still be the ejected, held image it was
         // given. Anything else means some code path changed it without going
         // through usbHandoffRevoke().
-        if (lun.usb_owns)
+        if (lun.usb_owns || lun.net_owns)
         {
             if (!g_sdcard_present)
             {
@@ -1081,6 +1145,9 @@ void usbHandoffPoll()
 
     images_poll();
     poll_usb_transfer(usb_has_media);
+
+    // The network client's commands and data
+    wifiHandoffPoll(false);
 }
 
 /*****************************************/
@@ -1139,6 +1206,9 @@ bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode)
         }
 
         poll_usb_transfer(usb_has_media);
+
+        // A give can also come from the network client
+        wifiHandoffPoll(true);
     }
 
     logmsg("@EVENT scsi-wait-end id=", scsi_id, " result=", result,
@@ -1161,7 +1231,7 @@ static void serial_status()
         uint32_t count = 0;
         const char *reason = nullptr;
         bool writable = lun.writable;
-        if (lun.usb_owns)
+        if (lun.usb_owns || lun.net_owns)
         {
             count = lun.sector_count;
         }
@@ -1187,7 +1257,7 @@ static void serial_status()
         else
         {
             logmsg("@LUN lun=", i, " id=", (int)lun.scsi_id,
-                   " owner=", lun.usb_owns ? "usb" : "scsi",
+                   " owner=", lun.usb_owns ? "usb" : (lun.net_owns ? "net" : "scsi"),
                    " sectors=", (int)count, " ro=", writable ? 0 : 1,
                    " scsi_rd_kbs=", read_kbs, " scsi_wr_kbs=", write_kbs, " image=", image);
         }
@@ -1195,7 +1265,8 @@ static void serial_status()
     logmsg("@OK status luns=", (int)g_handoff_lun_count,
            " take_quiet_ms=", (int)g_take_quiet_ms, " take_timeout_ms=", (int)g_take_timeout_ms,
            " hold_timeout_ms=", (int)g_hold_timeout_ms,
-           " platform=", FIRMWARE_NAME_PREFIX);
+           " platform=", FIRMWARE_NAME_PREFIX,
+           " wifi=", wifiHandoffStatus());
 }
 
 // Parse the optional SCSI ID argument. Returns the LUN, or nullptr after
@@ -1253,6 +1324,7 @@ static void serial_images_or_load(const char *command, const char *arg, bool is_
             logmsg("@ERR ", command, " reason=bad-id");
             return;
         }
+        g_images_source = g_command_source;
         g_images_request = (int8_t)id;
         return;
     }
@@ -1285,6 +1357,7 @@ static void serial_images_or_load(const char *command, const char *arg, bool is_
     g_load.resolved = false;
     g_load.id = (uint8_t)id;
     g_load.n = (int)n;
+    g_load.source = g_command_source;
     strcpy(g_load.name, name);
     g_load.pending = true;
 }
@@ -1304,6 +1377,17 @@ static void serial_execute(char *line)
     bool is_give = (strcasecmp(line, "@give") == 0);
     bool is_images = (strcasecmp(line, "@images") == 0);
     bool is_load = (strcasecmp(line, "@load") == 0);
+
+    if (strcasecmp(line, "@wifiscan") == 0)
+    {
+        wifiHandoffScanCommand();
+        return;
+    }
+    if (strcasecmp(line, "@wifistat") == 0)
+    {
+        wifiHandoffStatCommand();
+        return;
+    }
 
     if (!is_status && !is_take && !is_give && !is_images && !is_load)
     {
@@ -1342,7 +1426,7 @@ static void serial_execute(char *line)
         // Carried out by usbHandoffPoll() when the SCSI bus is free. A newer
         // request replaces one that has not been carried out yet, and its
         // waiting time starts again.
-        lun->request_source = HANDOFF_SRC_SERIAL;
+        lun->request_source = g_command_source;
         lun->request_timed = HANDOFF_REQ_NONE;
         lun->request = is_take ? HANDOFF_REQ_TAKE : HANDOFF_REQ_GIVE;
     }
@@ -1393,6 +1477,94 @@ bool usbHandoffSerialInput(char c)
 bool usbHandoffSerialLineOpen()
 {
     return g_handoff_line_active;
+}
+
+/*****************************************/
+/* Network side (Wi-Fi media handoff)    */
+/*****************************************/
+
+void usbHandoffNetCommand(char *line)
+{
+    g_command_source = HANDOFF_SRC_NET;
+    {
+        ReplyScope reply(true);
+        serial_execute(line);
+    }
+    g_command_source = HANDOFF_SRC_SERIAL;
+}
+
+bool usbHandoffReplyToNet()
+{
+    return g_reply_net;
+}
+
+const char *usbHandoffNetCheck(int scsi_id, uint32_t lba, uint32_t count, bool write)
+{
+    if (!g_handoff_active) return "disabled";
+
+    handoff_lun_t *lun = find_lun(scsi_id);
+    if (!lun) return "no-such-lun";
+    if (!lun->net_owns) return "not-taken";
+    if (count == 0 || lba >= lun->sector_count || count > lun->sector_count - lba) return "out-of-range";
+    if (write && !lun->writable) return "read-only";
+    return nullptr;
+}
+
+const char *usbHandoffNetTransfer(int scsi_id, uint32_t lba, uint32_t count, uint8_t *buf, bool write)
+{
+    // Checked again for every piece: the media can be revoked meanwhile
+    const char *reason = usbHandoffNetCheck(scsi_id, lba, count, write);
+    if (reason) return reason;
+
+    handoff_lun_t &lun = *find_lun(scsi_id);
+
+    // The storage lock keeps the USB interrupt from using the card at the
+    // same time, as for the write-behind buffer.
+    platform_msc_lock_set(true);
+    platform_sd_callback_suspend(true);
+    LED_ON();
+    bool ok = write ? SD.card()->writeSectors(lun.bgn_sector + lba, buf, count)
+                    : SD.card()->readSectors(lun.bgn_sector + lba, buf, count);
+    LED_OFF();
+    platform_sd_callback_suspend(false);
+    platform_msc_lock_set(false);
+
+    lun.last_io_ms = millis();
+    if (write)
+    {
+        lun.stat_sectors += count;
+        lun.stat_writes++;
+    }
+    if (!ok)
+    {
+        lun.io_errors++;
+        return "io-error";
+    }
+    return nullptr;
+}
+
+bool usbHandoffNetOwnsAny()
+{
+    for (int i = 0; i < g_handoff_lun_count; i++)
+    {
+        if (g_handoff_luns[i].net_owns) return true;
+    }
+    return false;
+}
+
+void usbHandoffNetRelease(const char *reason)
+{
+    for (int i = 0; i < g_handoff_lun_count; i++)
+    {
+        handoff_lun_t &lun = g_handoff_luns[i];
+        if (lun.net_owns && lun.request != HANDOFF_REQ_GIVE)
+        {
+            logmsg("@EVENT net-release id=", (int)lun.scsi_id, " reason=", reason);
+            lun.request_source = HANDOFF_SRC_NET;
+            lun.request_timed = HANDOFF_REQ_NONE;
+            lun.request = HANDOFF_REQ_GIVE;
+        }
+    }
 }
 
 /*****************************************/

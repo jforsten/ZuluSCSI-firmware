@@ -181,13 +181,53 @@ void log_raw(bytearray array)
     }
 }
 
+// The line hook is only used by the Wi-Fi media handoff; other builds do not
+// carry its buffer.
+#ifdef ZULUSCSI_WIFI_HANDOFF
+static log_line_hook_t g_log_line_hook;
+static uint32_t g_log_line_start;
+#endif
+
+void log_set_line_hook(log_line_hook_t hook)
+{
+#ifdef ZULUSCSI_WIFI_HANDOFF
+    g_log_line_hook = hook;
+#else
+    (void)hook;
+#endif
+}
+
 void logmsg_start()
 {
     log_raw("[", (int)millis(), "ms] ");
+#ifdef ZULUSCSI_WIFI_HANDOFF
+    g_log_line_start = g_logpos;
+#endif
 }
 
 void logmsg_end()
 {
+#ifdef ZULUSCSI_WIFI_HANDOFF
+    if (g_log_line_hook)
+    {
+        // Copy the message out of the ring buffer. Lines longer than the
+        // copy are cut; the hook only looks at short '@' lines.
+        static char line[MAX_FILE_PATH + 96];
+        uint32_t len = g_logpos - g_log_line_start;
+        if (len > LOGBUFSIZE) len = 0; // overwritten meanwhile
+        if (len > sizeof(line) - 1) len = sizeof(line) - 1;
+        for (uint32_t i = 0; i < len; i++)
+        {
+            line[i] = g_logbuffer[(g_log_line_start + i) & LOGBUFMASK];
+        }
+        line[len] = '\0';
+
+        log_line_hook_t hook = g_log_line_hook;
+        g_log_line_hook = nullptr; // a hook that logs must not recurse
+        hook(line, len);
+        g_log_line_hook = hook;
+    }
+#endif
     log_raw("\r\n");
 }
 

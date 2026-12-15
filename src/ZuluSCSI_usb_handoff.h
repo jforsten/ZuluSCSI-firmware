@@ -115,6 +115,33 @@ bool usbHandoffSync(uint8_t lun);
 // out because buffered data could not be written to the card.
 bool usbHandoffStartStop(uint8_t lun, bool start, bool load_eject);
 
+/* Network side, used by the Wi-Fi media handoff (ZuluSCSI_wifi_handoff.cpp).
+   Main program only. The network client is a third place the media can be,
+   next to the SCSI host and USB: "owner=net" in "@status". */
+
+// Carry out an '@' command line of the network client, as if it had come
+// from the serial port. Its replies are logged as usual, and
+// usbHandoffReplyToNet() is true while they are.
+void usbHandoffNetCommand(char *line);
+
+// True while the line being logged answers a command of the network client
+bool usbHandoffReplyToNet();
+
+// Check a transfer of the network client: nullptr if allowed, otherwise the
+// reason ("no-such-lun", "not-taken", "out-of-range", "read-only").
+const char *usbHandoffNetCheck(int scsi_id, uint32_t lba, uint32_t count, bool write);
+
+// Read or write sectors of an image the network client has taken, lba
+// counted from the start of the image. nullptr on success, else the reason.
+const char *usbHandoffNetTransfer(int scsi_id, uint32_t lba, uint32_t count, uint8_t *buf, bool write);
+
+// True if the network client has any media
+bool usbHandoffNetOwnsAny();
+
+// Give everything the network client has back to the SCSI host, because the
+// client is gone. Carried out by usbHandoffPoll().
+void usbHandoffNetRelease(const char *reason);
+
 #else
 
 // Platforms without the feature: everything is a no-op so that callers do
