@@ -685,8 +685,8 @@ Before the card was prepared, the ASR was switched on with the board already run
 ## 2026-12-22: EPS-16 Plus switched off during a hold; the give reply and a bus freed for the restart
 
 - **Who**: the Ensoniq app session ran the tests (the EPS-16 Plus switched with a remote-controlled plug, later runs without the user) and found both problems; the firmware session read the code, made the two changes and the builds, and flashed the board. Each part is marked.
-- **Firmware**: the problems with the release `1f322f7`. Test builds of the Pico Slim (`ZuluSCSI_Pico_2_DaynaPORT`, normal builds, the ready check from the ini): `2026-12-22T00:09:25 git:92927cb-dirty` with the flush after a hold (UF2 SHA-256 `dd197b2b257737ceb0f415ae5ce51e1684077647cbe4bfacdaae427136708aea`), then `2026-12-22T00:18:03 git:92927cb-dirty` with the host watch as well (`4a78c2df8569c76d43162c127b0f4241dc9c5e92804914ae8b59a20def90e150`).
-- **Board, SCSI host, card setup**: as in the report before this one: Pico Slim, EPS-16 Plus mod r25 with link disk ID 5, `USBMediaHandoffHoldTimeout = 60000`, `USBMediaHandoffHoldReadyCheck = 1`, `Debug = 1`.
+- **Firmware**: the problems with the release `1f322f7`. Test builds of the Pico Slim (`ZuluSCSI_Pico_2_DaynaPORT`, normal builds, the ready check from the ini): `2026-12-22T00:09:25 git:92927cb-dirty` with the flush after a hold (UF2 SHA-256 `dd197b2b257737ceb0f415ae5ce51e1684077647cbe4bfacdaae427136708aea`), then `2026-12-22T00:18:03 git:92927cb-dirty` with the host watch as well (`4a78c2df8569c76d43162c127b0f4241dc9c5e92804914ae8b59a20def90e150`). Then the release `b5acf95` on both boards: Pico Slim `ZuluSCSI_Pico_2_DaynaPORT_handoff.uf2` (`8ad2629ecb05c57e0de5f70ceb72c631a7a2fa8d145aa24cc210320d825db7a4`), Mini RP2040 `ZuluSCSI_RP2040_handoff.uf2` (`54923d376e5cdad4629eedc95bbb1414e1b7a97e374f32dc8a29f123fdda7ffc`).
+- **Board, SCSI host, card setup**: as in the report before this one: Pico Slim, EPS-16 Plus mod r25 with link disk ID 5, `USBMediaHandoffHoldTimeout = 60000`, `USBMediaHandoffHoldReadyCheck = 1`, `Debug = 1`. For the last two tests the Mini RP2040 on the classic EPS (mod r20, link disk ID 0), the same settings.
 
 ### Observations (app session), with `1f322f7`
 
@@ -710,13 +710,15 @@ Before the card was prepared, the ASR was switched on with the board already run
 | Both changes: the same, on 20 s after the give | **pass** |
 | Both changes: the same over Wi-Fi, one network connection kept open | **pass**: `@EVENT scsi-host-gone` 1.0 s after `@OK give`, the EPS-16 Plus booted |
 | Both changes: `zulu_hold` with the soft REBOOT, over USB and over Wi-Fi | **pass**, 48 of 48 each, no `scsi-host-gone` and no watchdog line |
+| Release `b5acf95`, classic EPS on the Mini: `zulu_hold` with the soft REBOOT | **pass**: `scsi-wait id=0 cmd=0x28`, given after 446 ms, 48 of 48, the classic booted. No `scsi-host-gone` and no watchdog line: the watch stays quiet with a held READ(10) and its data phase. |
+| Release `b5acf95`, classic EPS on the Mini: READ(10) held, plug off, give 3 s later, on 0.8 s after the give | **pass**: `@OK give` at once (the app's give took 0.013 s); the classic booted and answered 23 s after power-on |
 
+- Classic, checked by the firmware session: the board's lines from 0.1 s to 8.4 s after the give are lost (the classic's boot output while the port was closed). At 8.4 s after the give the classic was already reading ID 2 and ID 0, and the log goes on to 19 s after the give without a watchdog line, so the bus was freed well before the watchdog's 15 s. Whether by the watch or by the classic resetting the bus at power-on is not in the remaining lines.
 - Over USB the `scsi-host-gone` line was not seen: the app closes the port after a give, and the EPS-16 Plus's boot output filled the 16 kB log buffer before the next open.
 - The app now waits 20 s for a give reply before reopening the port, and then asks `@status` (app session, branch `zulu-give-stuck-bus`).
 
 ### Not tried
 
-- The classic EPS on the Mini with the host watch (its held command is a READ with a data phase; the watch must stay quiet there).
 - The ASR-10 with these builds.
 - A host that answers slowly on purpose; none of the samplers does.
 
@@ -724,4 +726,5 @@ Before the card was prepared, the ASR was switched on with the board already run
 
 - [reports/2026-12-22-e16-host-watch-usb.log](reports/2026-12-22-e16-host-watch-usb.log): the board's lines with the PC's receive times, from the give to 20 s after, the case that failed before (plug on 1 s after the give), over USB.
 - [reports/2026-12-22-e16-host-gone-wifi.log](reports/2026-12-22-e16-host-gone-wifi.log): the app session's test output of the same case over Wi-Fi, with the network lines.
+- [reports/2026-12-22-eps-host-watch.log](reports/2026-12-22-eps-host-watch.log): the board's lines from the give to 20 s after, classic EPS with the release, plug on 0.8 s after the give.
 
