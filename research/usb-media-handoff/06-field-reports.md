@@ -624,7 +624,7 @@ Before the card was prepared, the ASR was switched on with the board already run
 ## 2026-12-21: EPS-16 Plus restarting while USB has its boot disk; TEST UNIT READY held with a new setting
 
 - **Who**: the Ensoniq app session found the problem and ran the tests, and sent the results as messages. The firmware session read the code, made the setting and the test builds, flashed the boards and checked the traces. Each part is marked.
-- **Firmware**: the problem with `b8ca1d2`. Test builds `2026-12-21T22:12:09 git:cf7cae2-dirty` (Pico Slim, `ZuluSCSI_Pico_2_DaynaPORT`, UF2 SHA-256 `9137abf1f017724924824a7fc41b242e1ff96aaf570de6c6b370149850234ea4`) and the same code for the Mini RP2040 (`ZuluSCSI_RP2040`, `d776799b954365d212ca1c02a22d7b6bf1e9517554aa6104158bfd31bfadf225`). Both built with `-DHANDOFF_HOLD_READY_CHECK_DEFAULT=1`, so the setting was on without a card change; in normal builds its default is 0.
+- **Firmware**: the problem with `b8ca1d2`. Test builds `2026-12-21T22:12:09 git:cf7cae2-dirty` (Pico Slim, `ZuluSCSI_Pico_2_DaynaPORT`, UF2 SHA-256 `9137abf1f017724924824a7fc41b242e1ff96aaf570de6c6b370149850234ea4`) and the same code for the Mini RP2040 (`ZuluSCSI_RP2040`, `d776799b954365d212ca1c02a22d7b6bf1e9517554aa6104158bfd31bfadf225`). Both built with `-DHANDOFF_HOLD_READY_CHECK_DEFAULT=1`, so the setting was on without a card change; in normal builds its default is 0. Then the release `2026-12-21T23:03:05 git:1f322f7` (normal build, the setting from the ini), see "With the release build" below.
 - **Board and SCSI host**: Pico Slim on the EPS-16 Plus (mod r25, link disk ID 5, `RE5_link.img`; the EPS-16 Plus boots from the highest ID first). Mini RP2040 on the classic EPS (mod r20, link disk ID 0).
 - **Card setup**: `USBMediaHandoffHoldTimeout = 60000`, `Debug = 1`.
 
@@ -658,11 +658,23 @@ Before the card was prepared, the ASR was switched on with the board already run
 - The cause, found by the app session in its code: the app closes COM5 after every give and opens it again for the next take. The reopen's `PurgeComm` threw away what Windows had already buffered, which explains the missing lines. The board's log buffer dropped nothing.
 - No risk to the hold: the port is open while the app has a drive, and `@status` every 2.5 s keeps lines flowing then. The `scsi-wait` lines were on time in every run.
 
+### With the release build
+
+- Firmware `1f322f7`, built for the five environments the app bundles (`ZuluSCSI_RP2040`, `ZuluSCSI_Pico`, `ZuluSCSI_Pico_DaynaPORT`, `ZuluSCSI_Pico_2`, `ZuluSCSI_Pico_2_DaynaPORT`). The Pico Slim got `ZuluSCSI_Pico_2_DaynaPORT_handoff.uf2` (SHA-256 `0e9fcf98b3b9f7dce5cbed56822acdfe41eedd1fb39f404232895d4a7bf2b885`), the Mini `ZuluSCSI_RP2040_handoff.uf2` (`593349e58b51d8d0456907e88a9f25c7758a26cc7b36e682221b0b1a760d9067`).
+- Card setup (firmware session): `USBMediaHandoffHoldReadyCheck = 1` added under `USBMediaHandoffHoldTimeout = 60000` in `[SCSI]` on both cards, in the console's SD card mode; nothing else changed. After the flash, `@status` showed `hold_ready_check=1` on both, which in a normal build comes from the ini.
+
+| Test (app session) | Result |
+|---|---|
+| EPS-16 Plus, the REBOOT test over USB | **pass** |
+| Classic EPS on the Mini, the REBOOT test | **pass** |
+| EPS-16 Plus, the REBOOT test with take and give over Wi-Fi (`zuluscsi://wifi@<board>/5`, no key) | **pass**: `@EVENT scsi-wait id=5 cmd=0x00` reached the network client, its `@give` ended the wait (`result=given ms=418`); a 6.2 s pause, then the EPS-16 Plus booted r25. All 48 operations OK, 26 s in total (35 s over USB). |
+
+- The app writes the setting in its card setup, reports `hold_ready_check` in its link check, and bundles the `1f322f7` builds (app pull requests 216 and 217).
+
 ### Not tried
 
 - The ASR-10 with this setting.
-- A take that is never given while the EPS-16 Plus restarts, and the EPS-16 Plus switched off during a held TEST UNIT READY.
-- A take over Wi-Fi with the hold.
+- A take that is never given while the EPS-16 Plus restarts, and the EPS-16 Plus switched off during a held TEST UNIT READY. Both need someone at the EPS-16 Plus; the first is expected to hang it until a power cycle, as without the setting, only after the hold time.
 - A load or save started on the sampler during a take with the setting on (expected to wait for the give).
 
 ### Attachments
