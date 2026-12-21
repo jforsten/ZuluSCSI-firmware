@@ -651,12 +651,12 @@ Before the card was prepared, the ASR was switched on with the board already run
 - The trace of the first run: TEST UNIT READY at 58966 ms, held, `Device close tray on ID 5` at the give, then reads of ID 5 and the EPS-16 Plus's scan of the other IDs.
 - `@status` after each flash: `hold_timeout_ms=60000 hold_ready_check=1`, all drives `owner=scsi`.
 
-### The serial output stalls after a give (not explained)
+### The serial output after a give (explained)
 
-- In every run, what the board logged after a give, once the sampler started its SCSI commands, reached the PC only when the PC next wrote to the port: 0.6 s after an earlier give in each run, then 6.4 s three times on the Slim and 18.4 s on the Mini. Nothing else in the logs was more than 0.3 s late.
-- The app reads the port every 15 ms, and a probe on its main thread found it not blocked during the stall. The board times are continuous, so the board logged on time. The board's 16 kB log buffer overflowed in the longer stalls and dropped its oldest lines.
-- The `scsi-wait` lines were on time in every run, since the app sends `@status` every 2.5 s during a take. Until the stall is understood, that poll bounds how late a give can be.
-- Whether the board, its USB stack or the PC's serial driver holds the data back is not known; a diagnostic build is next. Compare the 2026-12-14 report, where the PC stopped collecting the board's output after a USB bus reset until the port was reopened.
+- In every run, what the board logged after a give reached the PC only at the app's next command: 0.6 s after an earlier give in each run, then 6.4 s three times on the Slim and 18.4 s on the Mini. Lines near the start of each delay were missing, the first one cut off.
+- A diagnostic build (`-DZULUSCSI_USB_LOG_DIAG`, not committed) logged why the board did not send. It saw DTR go to 0 (`Serial.dtr()`, changed only by the PC's SET_CONTROL_LINE_STATE) 36-42 ms after each `@OK give`. Its send buffer was full, and there was no USB bus reset (no mount, unmount or suspend). So the PC had closed the port, and the board kept its lines until it was opened again, as designed.
+- The cause, found by the app session in its code: the app closes COM5 after every give and opens it again for the next take. The reopen's `PurgeComm` threw away what Windows had already buffered, which explains the missing lines. The board's log buffer dropped nothing.
+- No risk to the hold: the port is open while the app has a drive, and `@status` every 2.5 s keeps lines flowing then. The `scsi-wait` lines were on time in every run.
 
 ### Not tried
 
