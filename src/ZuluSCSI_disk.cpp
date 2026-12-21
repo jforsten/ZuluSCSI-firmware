@@ -1395,7 +1395,13 @@ extern "C" int scsiDiskRefuseMediaAccess()
 
     switch (scsiDev.cdb[0])
     {
-        case 0x00: // TEST UNIT READY, doTestUnitReady() answers NOT READY
+        case 0x00: // TEST UNIT READY
+            // Held only with USBMediaHandoffHoldReadyCheck. Then
+            // doTestUnitReady() answers: ready if the media came back
+            // meanwhile, otherwise NOT READY.
+            usbHandoffHoldReadyCheck(img.scsiId & S2S_CFG_TARGET_ID_BITS);
+            return 0;
+
         case 0x06: // Iomega Zip vendor sense
         case 0x15: // MODE SELECT(6)
         case 0x1A: // MODE SENSE(6)

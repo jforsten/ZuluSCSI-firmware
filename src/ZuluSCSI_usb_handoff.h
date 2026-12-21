@@ -67,6 +67,13 @@ void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write);
 // Ensoniq sampler switched on while USB has the media hangs until power-off.
 bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode);
 
+// TEST UNIT READY while USB has the media. With the setting
+// USBMediaHandoffHoldReadyCheck (and USBMediaHandoffHoldTimeout) it is held
+// like the commands above; true if the media came back meanwhile. Either
+// way the command is then answered as usual: ready if the media is back,
+// NOT READY, MEDIUM NOT PRESENT if not.
+bool usbHandoffHoldReadyCheck(int scsi_id);
+
 // Feed one character from the USB serial port. Returns true if the character
 // belonged to an '@' command line and must not be handled as a menu key.
 bool usbHandoffSerialInput(char c);
@@ -151,6 +158,7 @@ static inline void usbHandoffPoll() {}
 static inline void usbHandoffScsiCommand(int scsi_id) { (void)scsi_id; }
 static inline void usbHandoffScsiTransferStart(int scsi_id, uint32_t bytes, bool write) { (void)scsi_id; (void)bytes; (void)write; }
 static inline bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode) { (void)scsi_id; (void)opcode; return false; }
+static inline bool usbHandoffHoldReadyCheck(int scsi_id) { (void)scsi_id; return false; }
 static inline bool usbHandoffSerialInput(char c) { (void)c; return false; }
 static inline bool usbHandoffSerialLineOpen() { return false; }
 static inline void usbHandoffRevoke(int scsi_id) { (void)scsi_id; }

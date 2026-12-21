@@ -620,3 +620,52 @@ Before the card was prepared, the ASR was switched on with the board already run
 ### Attachments
 
 - [reports/2026-12-14-mini-asr10-hold.log](reports/2026-12-14-mini-asr10-hold.log): the board's lines and the app session's notes from 20:47, paths shortened to `<scratchpad>`.
+
+## 2026-12-21: EPS-16 Plus restarting while USB has its boot disk; TEST UNIT READY held with a new setting
+
+- **Who**: the Ensoniq app session found the problem and ran the tests, and sent the results as messages. The firmware session read the code, made the setting and the test builds, flashed the boards and checked the traces. Each part is marked.
+- **Firmware**: the problem with `b8ca1d2`. Test builds `2026-12-21T22:12:09 git:cf7cae2-dirty` (Pico Slim, `ZuluSCSI_Pico_2_DaynaPORT`, UF2 SHA-256 `9137abf1f017724924824a7fc41b242e1ff96aaf570de6c6b370149850234ea4`) and the same code for the Mini RP2040 (`ZuluSCSI_RP2040`, `d776799b954365d212ca1c02a22d7b6bf1e9517554aa6104158bfd31bfadf225`). Both built with `-DHANDOFF_HOLD_READY_CHECK_DEFAULT=1`, so the setting was on without a card change; in normal builds its default is 0.
+- **Board and SCSI host**: Pico Slim on the EPS-16 Plus (mod r25, link disk ID 5, `RE5_link.img`; the EPS-16 Plus boots from the highest ID first). Mini RP2040 on the classic EPS (mod r20, link disk ID 0).
+- **Card setup**: `USBMediaHandoffHoldTimeout = 60000`, `Debug = 1`.
+
+### Observations (app session)
+
+- With `b8ca1d2`: the app took ID 5 for 48 puts and erases of one file (about 1 s each) and sent the mod's REBOOT over MIDI 2 s in. The run went on without a pause and without `scsi-wait`; afterwards the EPS-16 Plus showed "trying to find OS" and needed a power cycle. The same test on the classic EPS with the Mini passed: a `scsi-wait`, a give, the classic booted.
+
+### Interpretation (firmware session)
+
+- On a drive USB has, `scsiDiskRefuseMediaAccess()` let TEST UNIT READY through, and `doTestUnitReady()` answered it at once with NOT READY, MEDIUM NOT PRESENT, as the drive counts as ejected. INQUIRY and REQUEST SENSE are answered before that check. Only the other commands were held. The EPS-16 Plus checks readiness before reading, took the answer as no drive and went on to the other IDs.
+- New setting `USBMediaHandoffHoldReadyCheck` (see 02, "Holding a command until the media is back"): with it, TEST UNIT READY is held as well, and after the give answered as usual.
+
+### Results (app session)
+
+| Test | Result |
+|---|---|
+| EPS-16 Plus, the same REBOOT test | **pass**: TEST UNIT READY on ID 5, `@EVENT scsi-wait id=5 cmd=0x00`, `result=given ms=1232`; the EPS-16 Plus read ID 5 and booted r25. All 48 operations OK. A second run with the same result (1238 ms). |
+| EPS-16 Plus switched on at its own switch during a take (90 rounds) | **pass**: `scsi-wait id=5 cmd=0x00`, `result=given ms=672`, booted, all 180 operations OK |
+| EPS-16 Plus idle during a take of about 65 s, the user working its panel | **pass**: the panel acted normally. The trace has no SCSI selection during the take: an idle EPS-16 Plus sends no commands, so nothing is held. 120 operations OK. |
+| Classic EPS on the Mini, the app's boot test and the REBOOT hold test | **pass**. The classic sends REQUEST SENSE and then READ(10) without TEST UNIT READY: `scsi-wait id=0 cmd=0x28`, given after 894 ms. So the new setting changes nothing there. |
+
+### Checked by the firmware session
+
+- The trace of the first run: TEST UNIT READY at 58966 ms, held, `Device close tray on ID 5` at the give, then reads of ID 5 and the EPS-16 Plus's scan of the other IDs.
+- `@status` after each flash: `hold_timeout_ms=60000 hold_ready_check=1`, all drives `owner=scsi`.
+
+### The serial output stalls after a give (not explained)
+
+- In every run, what the board logged after a give, once the sampler started its SCSI commands, reached the PC only when the PC next wrote to the port: 0.6 s after an earlier give in each run, then 6.4 s three times on the Slim and 18.4 s on the Mini. Nothing else in the logs was more than 0.3 s late.
+- The app reads the port every 15 ms, and a probe on its main thread found it not blocked during the stall. The board times are continuous, so the board logged on time. The board's 16 kB log buffer overflowed in the longer stalls and dropped its oldest lines.
+- The `scsi-wait` lines were on time in every run, since the app sends `@status` every 2.5 s during a take. Until the stall is understood, that poll bounds how late a give can be.
+- Whether the board, its USB stack or the PC's serial driver holds the data back is not known; a diagnostic build is next. Compare the 2026-12-14 report, where the PC stopped collecting the board's output after a USB bus reset until the port was reopened.
+
+### Not tried
+
+- The ASR-10 with this setting.
+- A take that is never given while the EPS-16 Plus restarts, and the EPS-16 Plus switched off during a held TEST UNIT READY.
+- A take over Wi-Fi with the hold.
+- A load or save started on the sampler during a take with the setting on (expected to wait for the give).
+
+### Attachments
+
+- [reports/2026-12-21-e16-tur-hold.log](reports/2026-12-21-e16-tur-hold.log): the board's lines with the PC's receive times, EPS-16 Plus, from the give before the take to the retake after the boot.
+- [reports/2026-12-21-eps-tur-hold.log](reports/2026-12-21-eps-tur-hold.log): the same for the classic EPS on the Mini.

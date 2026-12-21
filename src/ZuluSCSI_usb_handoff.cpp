@@ -71,6 +71,14 @@ extern bool g_sdcard_present;
 // has the media.
 #define HANDOFF_HOLD_TIMEOUT_MAX_MS 3600000
 
+// Default of the setting USBMediaHandoffHoldReadyCheck: whether TEST UNIT
+// READY is held like a media access command. Off, it is answered at once
+// with NOT READY, MEDIUM NOT PRESENT. A test build can turn it on with
+// -DHANDOFF_HOLD_READY_CHECK_DEFAULT=1, so the card needs no change.
+#ifndef HANDOFF_HOLD_READY_CHECK_DEFAULT
+#define HANDOFF_HOLD_READY_CHECK_DEFAULT 0
+#endif
+
 // A serial command line is abandoned if its characters stop arriving.
 #define HANDOFF_LINE_TIMEOUT_MS 2000
 
@@ -191,6 +199,12 @@ static uint32_t g_operation_gap_ms = HANDOFF_TAKE_QUIET_MS;
 // How long a media access command of the SCSI host is held while USB has the
 // media, waiting for a give, before it is refused. 0: refused at once.
 static uint32_t g_hold_timeout_ms = 0;
+
+// Whether TEST UNIT READY is held too (USBMediaHandoffHoldReadyCheck). Some
+// hosts ask it first and take "medium not present" as no drive at all: an
+// Ensoniq EPS-16 Plus restarting while USB has its boot disk goes on to the
+// other IDs and stops at "trying to find OS".
+static bool g_hold_ready_check = false;
 static handoff_lun_t g_handoff_luns[S2S_MAX_TARGETS];
 
 // Write-behind buffer: one run of consecutive sectors that USB has written
@@ -658,6 +672,8 @@ void usbHandoffInit()
     g_take_timeout_ms = read_time_setting("USBMediaHandoffTakeTimeout", HANDOFF_TAKE_TIMEOUT_MS, HANDOFF_TAKE_TIMEOUT_MAX_MS);
     g_operation_gap_ms = g_take_quiet_ms ? g_take_quiet_ms : HANDOFF_TAKE_QUIET_MS;
     g_hold_timeout_ms = read_time_setting("USBMediaHandoffHoldTimeout", 0, HANDOFF_HOLD_TIMEOUT_MAX_MS);
+    g_hold_ready_check = ini_getbool("SCSI", "USBMediaHandoffHoldReadyCheck",
+                                     HANDOFF_HOLD_READY_CHECK_DEFAULT, CONFIGFILE);
 
     g_handoff_lun_count = 0;
 
@@ -710,6 +726,10 @@ void usbHandoffInit()
     {
         logmsg("USB media handoff: while USB has the media, a SCSI command that needs it waits for a give,"
                " for at most ", (int)g_hold_timeout_ms, " ms");
+        if (g_hold_ready_check)
+        {
+            logmsg("USB media handoff: TEST UNIT READY waits too (USBMediaHandoffHoldReadyCheck)");
+        }
     }
 
     // The same images over Wi-Fi, if WiFiMediaHandoff is set
@@ -1154,6 +1174,12 @@ void usbHandoffPoll()
 /* Holding a SCSI command for a give     */
 /*****************************************/
 
+bool usbHandoffHoldReadyCheck(int scsi_id)
+{
+    if (!g_hold_ready_check) return false;
+    return usbHandoffHoldCommand(scsi_id, 0x00);
+}
+
 bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode)
 {
     if (!g_handoff_active || g_hold_timeout_ms == 0) return false;
@@ -1265,6 +1291,7 @@ static void serial_status()
     logmsg("@OK status luns=", (int)g_handoff_lun_count,
            " take_quiet_ms=", (int)g_take_quiet_ms, " take_timeout_ms=", (int)g_take_timeout_ms,
            " hold_timeout_ms=", (int)g_hold_timeout_ms,
+           " hold_ready_check=", g_hold_ready_check ? 1 : 0,
            " platform=", FIRMWARE_NAME_PREFIX,
            " wifi=", wifiHandoffStatus());
 }

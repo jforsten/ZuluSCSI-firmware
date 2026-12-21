@@ -1,0 +1,390 @@
+22:29:50.160 [103202ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE0_classic.img
+22:29:50.166 [103202ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+22:29:50.167 [103204ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+22:29:50.167 [103205ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+22:29:50.870 [103916ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE0_classic.img
+22:29:50.870 [103916ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+22:29:50.870 [103918ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+22:29:50.871 [103919ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+22:29:51.229 [104273ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE0_classic.img
+22:29:51.230 [104273ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+22:29:51.230 [104275ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+22:29:51.230 [104276ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+22:29:51.244 [104292ms] @OK take id=0 sectors=204800 ro=0
+22:29:52.548 [105596ms] DBG ------ Device close tray on ID 0
+22:29:52.548 [105596ms] @OK give id=0
+22:29:53.177 DBG -- BUS_FREE
+22:29:53.178 [105643ms] DBG -- BUS_BUSY
+22:29:53.178 [105643ms] DBG ---- SELECTION: 0
+22:29:53.178 [105645ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.178 [105645ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x05 0x4A 
+22:29:53.178 [105645ms] DBG ------ OUT: 0x00 0x00 0x10 0x00 
+22:29:53.178 [105646ms] DBG ------ Read 16x512 starting at 1354
+22:29:53.178 [105647ms] DBG ---- DATA_IN
+22:29:53.178 [105662ms] DBG ---- Total IN: 8192 OUT: 0 CHECKSUM: 21000
+22:29:53.178 [105663ms] DBG ---- STATUS: 0 GOOD
+22:29:53.178 [105668ms] DBG ---- MESSAGE_IN
+22:29:53.178 [105668ms] DBG ------ IN: 0x00 
+22:29:53.178 [105668ms] DBG -- BUS_FREE
+22:29:53.178 [105672ms] DBG -- BUS_BUSY
+22:29:53.179 [105672ms] DBG ---- SELECTION: 0
+22:29:53.179 [105674ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+22:29:53.179 [105674ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+22:29:53.179 [105674ms] DBG ---- STATUS: 0 GOOD
+22:29:53.179 [105680ms] DBG ---- MESSAGE_IN
+22:29:53.179 [105680ms] DBG ------ IN: 0x00 
+22:29:53.179 [105680ms] DBG -- BUS_FREE
+22:29:53.179 [105681ms] DBG -- BUS_BUSY
+22:29:53.179 [105681ms] DBG ---- SELECTION: 0
+22:29:53.179 [105682ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.179 [105683ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+22:29:53.179 [105683ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:29:53.179 [105684ms] DBG ------ Read 1x512 starting at 1
+22:29:53.179 [105685ms] DBG ---- DATA_IN
+22:29:53.179 [105686ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 20962
+22:29:53.179 [105686ms] DBG ---- STATUS: 0 GOOD
+22:29:53.180 [105691ms] DBG ---- MESSAGE_IN
+22:29:53.180 [105691ms] DBG ------ IN: 0x00 
+22:29:53.180 [105691ms] DBG -- BUS_FREE
+22:29:53.180 [105692ms] DBG -- BUS_BUSY
+22:29:53.180 [105692ms] DBG ---- SELECTION: 0
+22:29:53.180 [105693ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.180 [105693ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+22:29:53.180 [105694ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:29:53.180 [105695ms] DBG ------ Read 1x512 starting at 2
+22:29:53.180 [105695ms] DBG ---- DATA_IN
+22:29:53.180 [105696ms] DBG ------ Found 1 sectors in prefetch cache
+22:29:53.180 [105697ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 42494
+22:29:53.180 [105697ms] DBG ---- STATUS: 0 GOOD
+22:29:53.180 [105706ms] DBG ---- MESSAGE_IN
+22:29:53.180 [105706ms] DBG ------ IN: 0x00 
+22:29:53.180 [105706ms] DBG -- BUS_FREE
+22:29:53.180 [105707ms] DBG -- BUS_BUSY
+22:29:53.180 [105707ms] DBG ---- SELECTION: 0
+22:29:53.180 [105708ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.180 [105709ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+22:29:53.181 [105709ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+22:29:53.181 [105710ms] DBG ------ Read 2x512 starting at 3
+22:29:53.181 [105710ms] DBG ---- DATA_IN
+22:29:53.181 [105711ms] DBG ------ Found 2 sectors in prefetch cache
+22:29:53.181 [105713ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 52272
+22:29:53.181 [105713ms] DBG ---- STATUS: 0 GOOD
+22:29:53.181 [105719ms] DBG ---- MESSAGE_IN
+22:29:53.181 [105720ms] DBG ------ IN: 0x00 
+22:29:53.181 [105720ms] DBG -- BUS_FREE
+22:29:53.181 [105720ms] DBG -- BUS_BUSY
+22:29:53.181 [105720ms] DBG ---- SELECTION: 0
+22:29:53.181 [105722ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.181 [105722ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05 
+22:29:53.181 [105723ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:29:53.181 [105723ms] DBG ------ Read 1x512 starting at 5
+22:29:53.181 [105724ms] DBG ---- DATA_IN
+22:29:53.181 [105724ms] DBG ------ Found 1 sectors in prefetch cache
+22:29:53.182 [105725ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+22:29:53.182 [105726ms] DBG ---- STATUS: 0 GOOD
+22:29:53.182 [105731ms] DBG ---- MESSAGE_IN
+22:29:53.182 [105731ms] DBG ------ IN: 0x00 
+22:29:53.182 [105731ms] DBG -- BUS_FREE
+22:29:53.182 [105742ms] DBG -- BUS_BUSY
+22:29:53.182 [105742ms] DBG ---- SELECTION: 0
+22:29:53.182 [105744ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+22:29:53.182 [105744ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+22:29:53.182 [105744ms] DBG ---- STATUS: 0 GOOD
+22:29:53.182 [105749ms] DBG ---- MESSAGE_IN
+22:29:53.182 [105749ms] DBG ------ IN: 0x00 
+22:29:53.182 [105749ms] DBG -- BUS_FREE
+22:29:53.182 [105749ms] DBG -- BUS_BUSY
+22:29:53.182 [105750ms] DBG ---- SELECTION: 0
+22:29:53.182 [105751ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.182 [105751ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+22:29:53.182 [105752ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+22:29:53.182 [105753ms] DBG ------ Read 2x512 starting at 3
+22:29:53.182 [105753ms] DBG ---- DATA_IN
+22:29:53.183 [105754ms] DBG ------ Found 2 sectors in prefetch cache
+22:29:53.183 [105756ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 52272
+22:29:53.183 [105756ms] DBG ---- STATUS: 0 GOOD
+22:29:53.183 [105761ms] DBG ---- MESSAGE_IN
+22:29:53.183 [105762ms] DBG ------ IN: 0x00 
+22:29:53.183 [105762ms] DBG -- BUS_FREE
+22:29:53.183 [105792ms] DBG -- BUS_BUSY
+22:29:53.183 [105792ms] DBG ---- SELECTION: 0
+22:29:53.183 [105794ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+22:29:53.183 [105794ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+22:29:53.183 [105794ms] DBG ---- STATUS: 0 GOOD
+22:29:53.183 [105800ms] DBG ---- MESSAGE_IN
+22:29:53.183 [105800ms] DBG ------ IN: 0x00 
+22:29:53.183 [105800ms] DBG -- BUS_FREE
+22:29:53.183 [105801ms] DBG -- BUS_BUSY
+22:29:53.183 [105801ms] DBG ---- SELECTION: 0
+22:29:53.183 [105802ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.192 [105803ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+22:29:53.192 [105803ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:29:53.192 [105804ms] DBG ------ Read 1x512 starting at 1
+22:29:53.192 [105805ms] DBG ---- DATA_IN
+22:29:53.192 [105806ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 20962
+22:29:53.192 [105806ms] DBG ---- STATUS: 0 GOOD
+22:29:53.192 [105814ms] DBG ---- MESSAGE_IN
+22:29:53.192 [105814ms] DBG ------ IN: 0x00 
+22:29:53.192 [105815ms] DBG -- BUS_FREE
+22:29:53.192 [105815ms] DBG -- BUS_BUSY
+22:29:53.193 [105815ms] DBG ---- SELECTION: 0
+22:29:53.193 [105817ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.193 [105817ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+22:29:53.193 [105818ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:29:53.193 [105818ms] DBG ------ Read 1x512 starting at 2
+22:29:53.193 [105819ms] DBG ---- DATA_IN
+22:29:53.193 [105819ms] DBG ------ Found 1 sectors in prefetch cache
+22:29:53.193 [105820ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 42494
+22:29:53.193 [105821ms] DBG ---- STATUS: 0 GOOD
+22:29:53.193 [105825ms] DBG ---- MESSAGE_IN
+22:29:53.193 [105825ms] DBG ------ IN: 0x00 
+22:29:53.193 [105825ms] DBG -- BUS_FREE
+22:29:53.193 [105826ms] DBG -- BUS_BUSY
+22:29:53.193 [105826ms] DBG ---- SELECTION: 0
+22:29:53.194 [105827ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.194 [105828ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+22:29:53.194 [105828ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+22:29:53.194 [105829ms] DBG ------ Read 2x512 starting at 3
+22:29:53.194 [105830ms] DBG ---- DATA_IN
+22:29:53.194 [105830ms] DBG ------ Found 2 sectors in prefetch cache
+22:29:53.194 [105832ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 52272
+22:29:53.194 [105832ms] DBG ---- STATUS: 0 GOOD
+22:29:53.194 [105837ms] DBG ---- MESSAGE_IN
+22:29:53.194 [105837ms] DBG ------ IN: 0x00 
+22:29:53.194 [105837ms] DBG -- BUS_FREE
+22:29:53.194 [105837ms] DBG -- BUS_BUSY
+22:29:53.194 [105838ms] DBG ---- SELECTION: 0
+22:29:53.194 [105839ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:53.194 [105839ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05 
+22:29:53.194 [105840ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:29:53.194 [105840ms] DBG ------ Read 1x512 starting at 5
+22:29:53.194 [105841ms] DBG ---- DATA_IN
+22:29:53.194 [105842ms] DBG ------ Found 1 sectors in prefetch cache
+22:29:53.194 [105843ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+22:29:53.195 [105843ms] DBG ---- STATUS: 0 GOOD
+22:29:53.195 [105848ms] DBG ---- MESSAGE_IN
+22:29:53.195 [105849ms] DBG ------ IN: 0x00 
+22:29:53.195 [105849ms] DBG -- BUS_FREE
+22:29:53.195 [106222ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=344 scsi_wr_kbs=0 image=RE0_classic.img
+22:29:53.195 [106223ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+22:29:53.195 [106224ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+22:29:53.195 [106225ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+22:29:53.296 [106349ms] @OK take id=0 sectors=204800 ro=0
+22:29:56.357 [109402ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=344 scsi_wr_kbs=0 image=RE0_classic.img
+22:29:56.357 [109403ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+22:29:56.358 [109404ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+22:29:56.358 [109405ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+22:29:58.427 [111475ms] DBG -- BUS_BUSY
+22:29:58.427 [111475ms] DBG ---- SELECTION: 0
+22:29:58.427 [111477ms] DBG ---- COMMAND: 0x03 (RequestSense)
+22:29:58.427 [111477ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x10 0x00 
+22:29:58.443 [111477ms] DBG ---- DATA_IN
+22:29:58.443 [111479ms] DBG ---- Total IN: 16 OUT: 0 CHECKSUM: 2784
+22:29:58.443 [111479ms] DBG ---- STATUS: 0 GOOD
+22:29:58.443 [111485ms] DBG ---- MESSAGE_IN
+22:29:58.443 [111486ms] DBG ------ IN: 0x00 
+22:29:58.443 [111486ms] DBG -- BUS_FREE
+22:29:58.443 [111486ms] DBG ---- SELECTION: 0
+22:29:58.443 [111488ms] DBG ---- COMMAND: 0x28 (Read10)
+22:29:58.443 [111488ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+22:29:58.443 [111489ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:29:58.443 [111489ms] @EVENT scsi-wait id=0 cmd=0x28 timeout_ms=60000
+22:29:58.861 [111902ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=344 scsi_wr_kbs=0 image=RE0_classic.img
+22:29:58.861 [111903ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+22:29:58.861 [111904ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+22:29:58.861 [111905ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+22:29:59.341 [112383ms] USB media handoff: SCSI ID 0, 7807 sectors written in 263 SD card writes, 23 of them from USB callbacks
+22:29:59.341 [112383ms] DBG ------ Device close tray on ID 0
+22:29:59.341 [112384ms] @OK give id=0
+22:29:59.341 [112384ms] @EVENT scsi-wait-end id=0 result=given ms=894
+22:30:17.729  OUT: 0 CHECKSUM: 59261
+22:30:17.730 [112414ms] DBG ---- STATUS: 0 GOOD
+22:30:17.730 [112419ms] DBG ---- MESSAGE_IN
+22:30:17.730 [112420ms] DBG ------ IN: 0x00 
+22:30:17.730 [112420ms] DBG -- BUS_FREE
+22:30:17.730 [114825ms] DBG -- BUS_BUSY
+22:30:17.730 [114825ms] DBG ---- SELECTION: 2
+22:30:17.730 [114827ms] DBG ---- COMMAND: 0x03 (RequestSense)
+22:30:17.730 [114827ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x10 0x00 
+22:30:17.730 [114827ms] DBG ---- DATA_IN
+22:30:17.730 [114829ms] DBG ---- Total IN: 16 OUT: 0 CHECKSUM: 2784
+22:30:17.731 [114829ms] DBG ---- STATUS: 0 GOOD
+22:30:17.731 [114834ms] DBG ---- MESSAGE_IN
+22:30:17.731 [114834ms] DBG ------ IN: 0x00 
+22:30:17.731 [114835ms] DBG -- BUS_FREE
+22:30:17.731 [114835ms] DBG ---- SELECTION: 2
+22:30:17.731 [114837ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.731 [114837ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+22:30:17.731 [114837ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:30:17.731 [114838ms] DBG ------ Read 1x512 starting at 2
+22:30:17.731 [114839ms] DBG ---- DATA_IN
+22:30:17.731 [114845ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 49194
+22:30:17.731 [114845ms] DBG ---- STATUS: 0 GOOD
+22:30:17.731 [114850ms] DBG ---- MESSAGE_IN
+22:30:17.731 [114850ms] DBG ------ IN: 0x00 
+22:30:17.731 [114851ms] DBG -- BUS_FREE
+22:30:17.731 [114851ms] DBG ---- SELECTION: 2
+22:30:17.731 [114853ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.731 [114853ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+22:30:17.731 [114853ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+22:30:17.732 [114854ms] DBG ------ Read 2x512 starting at 3
+22:30:17.732 [114855ms] DBG ---- DATA_IN
+22:30:17.732 [114855ms] DBG ------ Found 2 sectors in prefetch cache
+22:30:17.732 [114866ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 23132
+22:30:17.732 [114866ms] DBG ---- STATUS: 0 GOOD
+22:30:17.732 [114872ms] DBG ---- MESSAGE_IN
+22:30:17.732 [114872ms] DBG ------ IN: 0x00 
+22:30:17.732 [114872ms] DBG -- BUS_FREE
+22:30:17.732 [114872ms] DBG -- BUS_BUSY
+22:30:17.732 [114873ms] DBG ---- SELECTION: 4
+22:30:17.732 [114874ms] DBG ---- COMMAND: 0x03 (RequestSense)
+22:30:17.732 [114874ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x10 0x00 
+22:30:17.732 [114875ms] DBG ---- DATA_IN
+22:30:17.732 [114876ms] DBG ---- Total IN: 16 OUT: 0 CHECKSUM: 2784
+22:30:17.732 [114877ms] DBG ---- STATUS: 0 GOOD
+22:30:17.732 [114881ms] DBG ---- MESSAGE_IN
+22:30:17.732 [114881ms] DBG ------ IN: 0x00 
+22:30:17.732 [114881ms] DBG -- BUS_FREE
+22:30:17.732 [114882ms] DBG ---- SELECTION: 4
+22:30:17.732 [114883ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.732 [114884ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+22:30:17.732 [114884ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:30:17.733 [114885ms] DBG ------ Read 1x512 starting at 2
+22:30:17.733 [114886ms] DBG ---- DATA_IN
+22:30:17.733 [114891ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 43730
+22:30:17.733 [114892ms] DBG ---- STATUS: 0 GOOD
+22:30:17.733 [114897ms] DBG ---- MESSAGE_IN
+22:30:17.733 [114897ms] DBG ------ IN: 0x00 
+22:30:17.733 [114898ms] DBG -- BUS_FREE
+22:30:17.733 [114898ms] DBG -- BUS_BUSY
+22:30:17.733 [114898ms] DBG ---- SELECTION: 4
+22:30:17.733 [114900ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.733 [114900ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+22:30:17.733 [114901ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+22:30:17.733 [114901ms] DBG ------ Read 2x512 starting at 3
+22:30:17.733 [114902ms] DBG ---- DATA_IN
+22:30:17.733 [114902ms] DBG ------ Found 2 sectors in prefetch cache
+22:30:17.733 [114913ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 51474
+22:30:17.733 [114913ms] DBG ---- STATUS: 0 GOOD
+22:30:17.733 [114919ms] DBG ---- MESSAGE_IN
+22:30:17.733 [114919ms] DBG ------ IN: 0x00 
+22:30:17.733 [114920ms] DBG -- BUS_FREE
+22:30:17.733 [114920ms] DBG -- BUS_BUSY
+22:30:17.734 [114920ms] DBG -- BUS_FREE
+22:30:17.734 [117325ms] DBG -- BUS_BUSY
+22:30:17.734 [117325ms] DBG -- BUS_FREE
+22:30:17.734 [119730ms] DBG -- BUS_BUSY
+22:30:17.734 [119730ms] DBG -- BUS_FREE
+22:30:17.734 [123829ms] DBG -- BUS_BUSY
+22:30:17.734 [123829ms] DBG ---- SELECTION: 0
+22:30:17.734 [123831ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.734 [123831ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+22:30:17.734 [123832ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:30:17.734 [123832ms] DBG ------ Read 1x512 starting at 1
+22:30:17.735 [123833ms] DBG ---- DATA_IN
+22:30:17.735 [123839ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 20962
+22:30:17.735 [123839ms] DBG ---- STATUS: 0 GOOD
+22:30:17.735 [123844ms] DBG ---- MESSAGE_IN
+22:30:17.735 [123844ms] DBG ------ IN: 0x00 
+22:30:17.735 [123845ms] DBG -- BUS_FREE
+22:30:17.735 [123845ms] DBG -- BUS_BUSY
+22:30:17.735 [123845ms] DBG ---- SELECTION: 0
+22:30:17.735 [123847ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.735 [123847ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+22:30:17.735 [123848ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:30:17.735 [123848ms] DBG ------ Read 1x512 starting at 2
+22:30:17.735 [123849ms] DBG ---- DATA_IN
+22:30:17.735 [123849ms] DBG ------ Found 1 sectors in prefetch cache
+22:30:17.735 [123855ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 58798
+22:30:17.735 [123855ms] DBG ---- STATUS: 0 GOOD
+22:30:17.735 [123862ms] DBG ---- MESSAGE_IN
+22:30:17.735 [123862ms] DBG ------ IN: 0x00 
+22:30:17.735 [123863ms] DBG -- BUS_FREE
+22:30:17.735 [123863ms] DBG ---- SELECTION: 0
+22:30:17.735 [123865ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.736 [123865ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+22:30:17.736 [123865ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+22:30:17.736 [123866ms] DBG ------ Read 2x512 starting at 3
+22:30:17.736 [123867ms] DBG ---- DATA_IN
+22:30:17.736 [123867ms] DBG ------ Found 2 sectors in prefetch cache
+22:30:17.736 [123878ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 59261
+22:30:17.736 [123878ms] DBG ---- STATUS: 0 GOOD
+22:30:17.736 [123885ms] DBG ---- MESSAGE_IN
+22:30:17.736 [123885ms] DBG ------ IN: 0x00 
+22:30:17.736 [123886ms] DBG -- BUS_FREE
+22:30:17.736 [124812ms] DBG -- BUS_BUSY
+22:30:17.736 [124812ms] DBG ---- SELECTION: 0
+22:30:17.736 [124814ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.736 [124814ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x04 0xBA 
+22:30:17.736 [124814ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:30:17.736 [124815ms] DBG ------ Read 1x512 starting at 1210
+22:30:17.736 [124816ms] DBG ---- DATA_IN
+22:30:17.736 [124822ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 27002
+22:30:17.736 [124822ms] DBG ---- STATUS: 0 GOOD
+22:30:17.736 [124827ms] DBG ---- MESSAGE_IN
+22:30:17.736 [124827ms] DBG ------ IN: 0x00 
+22:30:17.736 [124827ms] DBG -- BUS_FREE
+22:30:17.737 [124828ms] DBG ---- SELECTION: 0
+22:30:17.737 [124829ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.737 [124829ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x04 0xBB 
+22:30:17.737 [124830ms] DBG ------ OUT: 0x00 0x00 0x2F 0x00 
+22:30:17.737 [124831ms] DBG ------ Read 47x512 starting at 1211
+22:30:17.737 [124832ms] DBG ---- DATA_IN
+22:30:17.737 [124832ms] DBG ------ Found 16 sectors in prefetch cache
+22:30:17.737 [125088ms] DBG ---- Total IN: 24064 OUT: 0 CHECKSUM: 16280
+22:30:17.737 [125088ms] DBG ---- STATUS: 0 GOOD
+22:30:17.737 [125093ms] DBG ---- MESSAGE_IN
+22:30:17.737 [125093ms] DBG ------ IN: 0x00 
+22:30:17.737 [125093ms] DBG -- BUS_FREE
+22:30:17.737 [125094ms] DBG ---- SELECTION: 0
+22:30:17.737 [125095ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.737 [125096ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x04 0xEA 
+22:30:17.737 [125096ms] DBG ------ OUT: 0x00 0x00 0x40 0x00 
+22:30:17.737 [125097ms] DBG ------ Read 64x512 starting at 1258
+22:30:17.737 [125098ms] DBG ---- DATA_IN
+22:30:17.737 [125098ms] DBG ------ Found 16 sectors in prefetch cache
+22:30:17.737 [125446ms] DBG ---- Total IN: 32768 OUT: 0 CHECKSUM: 5028
+22:30:17.737 [125446ms] DBG ---- STATUS: 0 GOOD
+22:30:17.737 [125451ms] DBG ---- MESSAGE_IN
+22:30:17.737 [125452ms] DBG ------ IN: 0x00 
+22:30:17.737 [125452ms] DBG -- BUS_FREE
+22:30:17.738 [125452ms] DBG ---- SELECTION: 0
+22:30:17.738 [125454ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.738 [125454ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x05 0x5A 
+22:30:17.738 [125455ms] DBG ------ OUT: 0x00 0x00 0x06 0x00 
+22:30:17.738 [125455ms] DBG ------ Read 6x512 starting at 1370
+22:30:17.738 [125456ms] DBG ---- DATA_IN
+22:30:17.738 [125489ms] DBG ---- Total IN: 3072 OUT: 0 CHECKSUM: 9226
+22:30:17.738 [125489ms] DBG ---- STATUS: 0 GOOD
+22:30:17.738 [125494ms] DBG ---- MESSAGE_IN
+22:30:17.738 [125494ms] DBG ------ IN: 0x00 
+22:30:17.738 [125494ms] DBG -- BUS_FREE
+22:30:17.738 [125494ms] DBG ---- SELECTION: 0
+22:30:17.738 [125496ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.738 [125496ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x05 0x60 
+22:30:17.738 [125497ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:30:17.738 [125497ms] DBG ------ Read 1x512 starting at 1376
+22:30:17.738 [125498ms] DBG ---- DATA_IN
+22:30:17.738 [125498ms] DBG ------ Found 1 sectors in prefetch cache
+22:30:17.738 [125504ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 29986
+22:30:17.738 [125504ms] DBG ---- STATUS: 0 GOOD
+22:30:17.738 [125510ms] DBG ---- MESSAGE_IN
+22:30:17.739 [125510ms] DBG ------ IN: 0x00 
+22:30:17.739 [125510ms] DBG -- BUS_FREE
+22:30:17.739 [125510ms] DBG -- BUS_BUSY
+22:30:17.739 [125511ms] DBG ---- SELECTION: 0
+22:30:17.739 [125512ms] DBG ---- COMMAND: 0x28 (Read10)
+22:30:17.739 [125512ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05 
+22:30:17.739 [125513ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+22:30:17.739 [125514ms] DBG ------ Read 1x512 starting at 5
+22:30:17.739 [125515ms] DBG ---- DATA_IN
+22:30:17.739 [125520ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+22:30:17.739 [125521ms] DBG ---- STATUS: 0 GOOD
+22:30:17.740 [125526ms] DBG ---- MESSAGE_IN
+22:30:17.740 [125526ms] DBG ------ IN: 0x00 
+22:30:17.740 [125526ms] DBG -- BUS_FREE
+22:30:17.740 [130770ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE0_classic.img
+22:30:17.740 [130771ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+22:30:17.740 [130772ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+22:30:17.740 [130773ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+22:30:17.743 [130802ms] @OK take id=0 sectors=204800 ro=0

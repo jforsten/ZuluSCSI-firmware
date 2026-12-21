@@ -95,7 +95,7 @@ exactly one participating drive.
 
 | Command | Reply on success | Meaning |
 |---|---|---|
-| `@status` | one `@LUN ...` line per drive, then `@OK status luns=<n> take_quiet_ms=<n> take_timeout_ms=<n> hold_timeout_ms=<n> platform=<env>` | List drives and who has the media |
+| `@status` | one `@LUN ...` line per drive, then `@OK status luns=<n> take_quiet_ms=<n> take_timeout_ms=<n> hold_timeout_ms=<n> hold_ready_check=<0/1> platform=<env>` | List drives and who has the media |
 | `@take [id]` | `@OK take id=<id> sectors=<n> ro=<0\|1>` | Media goes to USB |
 | `@give [id]` | `@OK give id=<id>` | Media goes back to the SCSI host |
 | `@images <id>` | one `@IMG ...` line per image, then `@OK images id=<id> count=<n> folder=<folder>` | List the images that drive can hold |
@@ -185,6 +185,7 @@ the `[SCSI]` section, in milliseconds; the board reads them when it starts:
 USBMediaHandoffQuietTime = 500     ; pause the take waits for, 0 to 60000
 USBMediaHandoffTakeTimeout = 5000  ; how long it waits for that pause, 0 to 600000
 USBMediaHandoffHoldTimeout = 0     ; see "When the SCSI host wants the media", 0 to 3600000
+USBMediaHandoffHoldReadyCheck = 0  ; 1 = TEST UNIT READY is held as well, see the same section
 ```
 
 - `USBMediaHandoffQuietTime = 0` turns the wait off: the take is carried
@@ -364,7 +365,7 @@ These can arrive at any time and are not replies to a command:
 | `@EVENT io-error id=<id> count=<n>` | An SD card read or write for USB failed; `n` is the running total |
 | `@EVENT write-failed id=<id>` | The PC ejected the disk although an earlier write had not reached the SD card. The media went back anyway. |
 | `@EVENT write-lost id=<id> sectors=<n>` | Follows a revoke: `n` sectors that were written but not yet on the SD card were dropped |
-| `@EVENT scsi-wait id=<id> cmd=<opcode> timeout_ms=<ms>` | Only with `USBMediaHandoffHoldTimeout`: the SCSI host sent a command that needs the media (for example `0x25` READ CAPACITY) while USB has it, and is kept waiting. Give the media back to let it go on. |
+| `@EVENT scsi-wait id=<id> cmd=<opcode> timeout_ms=<ms>` | Only with `USBMediaHandoffHoldTimeout`: the SCSI host sent a command that needs the media (for example `0x25` READ CAPACITY, or `0x00` TEST UNIT READY with `USBMediaHandoffHoldReadyCheck = 1`) while USB has it, and is kept waiting. Give the media back to let it go on. |
 | `@EVENT scsi-wait-end id=<id> result=<r> ms=<n>` | The wait has ended after `n` ms. `given`: the media came back and the command was carried out. `timeout`: it was refused. `bus-reset`: the host reset the bus. |
 
 ### When the SCSI host wants the media
@@ -378,6 +379,9 @@ With `USBMediaHandoffHoldTimeout` set to a time in milliseconds, the board
 keeps the host waiting instead, for at most that long, and reports
 `@EVENT scsi-wait`. `@status` reports the setting as `hold_timeout_ms`, 0
 when it is off; firmware older than the setting leaves the field out.
+`hold_ready_check=1` says that TEST UNIT READY is held too
+(`USBMediaHandoffHoldReadyCheck`); firmware older than that setting leaves
+the field out.
 
 `platform=` at the end of the `@OK status` line names the PlatformIO build
 environment the firmware was built for, for example
@@ -391,6 +395,11 @@ as without the setting.
 - TEST UNIT READY is answered at once as before. A sampler that starts its
   operations with it (an Ensoniq load or save) still sees
   `DISK DRIVE NOT READY` and goes on working; no `scsi-wait` follows.
+- Unless `USBMediaHandoffHoldReadyCheck = 1`: then TEST UNIT READY waits
+  as well (`scsi-wait ... cmd=0x00`), and is answered "ready" after the
+  give. The EPS-16 Plus needs this to boot from a drive USB has, as it
+  checks readiness before reading. A load or save started on the sampler
+  then waits for the give too, instead of failing at once.
 - While the host waits, the serial commands and the USB disk keep working.
   `@take`, `@images` and `@load` are carried out after the wait.
 - The SCSI bus is busy for the whole wait: no other drive on the bus can be

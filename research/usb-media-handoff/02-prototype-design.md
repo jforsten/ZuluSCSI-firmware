@@ -38,6 +38,7 @@ Optional, with their defaults:
 USBMediaHandoffQuietTime = 500     ; ms without SCSI commands before a take is carried out, 0 = no wait
 USBMediaHandoffTakeTimeout = 5000  ; ms a take waits for that before it answers scsi-busy
 USBMediaHandoffHoldTimeout = 0     ; ms a SCSI command that needs the media waits for a give, 0 = refused at once
+USBMediaHandoffHoldReadyCheck = 0  ; 1 = TEST UNIT READY waits too (only with the hold timeout above 0)
 ```
 
 `EnableUnitAttention = 1` would tell the SCSI host about the media change
@@ -221,6 +222,22 @@ With `USBMediaHandoffHoldTimeout` above 0 such a command is not refused.
 Only commands that would be refused are held. TEST UNIT READY and the other
 commands on the allowed list answer as before, so an operation the sampler
 starts with TEST UNIT READY still gets `DISK DRIVE NOT READY` at once.
+
+With `USBMediaHandoffHoldReadyCheck = 1` as well, TEST UNIT READY is held
+too (`cmd=0x00` in the event). After a give `doTestUnitReady()` answers it
+as usual, so the host sees the drive ready; after a timeout or a bus reset
+it gets NOT READY, MEDIUM NOT PRESENT as before. The EPS-16 Plus needs it:
+restarting, or switched on, it sends TEST UNIT READY to its boot disk
+first, takes "medium not present" for no drive, tries the other IDs and
+stops at "trying to find OS". The classic EPS and the ASR-10 read first and
+do not need it.
+
+The cost: a load or save started on the sampler while USB has its disk
+waits for the give (up to the hold timeout, with the sampler's panel busy)
+instead of failing at once with `DISK DRIVE NOT READY`. An idle EPS-16 Plus
+sends no SCSI commands at all, so a take alone does not block it. Hosts
+that poll TEST UNIT READY while idle (computers watching for a disk change)
+would be held on every poll, which is why the default is 0.
 
 The default is 0: refused at once, as before the setting existed. Tested on
 an ASR-10 with the RP2350 board (field report 2026-12-14, the hold build).

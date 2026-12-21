@@ -353,6 +353,7 @@ On the sampler's side (classic EPS, see the protocol file for the details):
 | `DISK DRIVE NOT READY` | The sampler tried the disk while the PC had it. Harmless | Give the media back; the next attempt works |
 | `DISK NOT RESPONDING`, sampler slow for some seconds | The media was taken during a load | Give the media back, wait 15 s, load again |
 | Stuck at `ENSONIQ EPS` after power-on | The sampler was started while the PC had the media | Give the media back, then switch the sampler off and on. With `USBMediaHandoffHoldTimeout` set, giving back is enough (tested on an ASR-10) |
+| EPS-16 Plus shows "trying to find OS" after a restart or power-on | The PC had its boot disk; it checks readiness first and took "not ready" for no drive | Give the media back, then switch it off and on. With `USBMediaHandoffHoldTimeout` and `USBMediaHandoffHoldReadyCheck = 1` set, giving back is enough (tested 2026-12-21) |
 | `PLEASE INSERT DISK` at every power-on | `EnableUnitAttention = 1` on the card | Set it to 0 |
 
 ## What to tell the user
