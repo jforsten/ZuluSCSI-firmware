@@ -1,0 +1,203 @@
+00:00 +0: loading <app>/test/hw/tmp_hostgone_hw_test.dart
+00:00 +0: scsi-host-gone on a connection kept open
+   0.3 s  OS: EPS mod OS release 20 (base 2.49)
+01:31:36.624 board < [407171ms] DBG -- BUS_BUSY
+01:31:36.628 board < [407171ms] DBG ---- SELECTION: 0
+01:31:36.628 board < [407173ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:31:36.628 board < [407173ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:31:36.628 board < [407174ms] DBG ---- STATUS: 0 GOOD
+01:31:36.630 board < [407179ms] DBG ---- MESSAGE_IN
+01:31:36.630 board < [407179ms] DBG ------ IN: 0x00 
+01:31:36.630 board < [407179ms] DBG -- BUS_FREE
+01:31:36.630 board < [407179ms] DBG -- BUS_BUSY
+01:31:36.630 board < [407179ms] DBG ---- SELECTION: 0
+01:31:36.630 board < [407181ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.630 board < [407181ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x05 0x4A 
+01:31:36.630 board < [407182ms] DBG ------ OUT: 0x00 0x00 0x10 0x00 
+01:31:36.630 board < [407182ms] DBG ------ Read 16x512 starting at 1354
+01:31:36.630 board < [407183ms] DBG ---- DATA_IN
+01:31:36.630 board < [407199ms] DBG ---- Total IN: 8192 OUT: 0 CHECKSUM: 21000
+01:31:36.630 board < [407199ms] DBG ---- STATUS: 0 GOOD
+01:31:36.631 board < [407203ms] DBG ---- MESSAGE_IN
+01:31:36.631 board < [407204ms] DBG ------ IN: 0x00 
+01:31:36.631 board < [407204ms] DBG -- BUS_FREE
+01:31:36.631 board < [407211ms] DBG -- BUS_BUSY
+01:31:36.631 board < [407211ms] DBG ---- SELECTION: 0
+01:31:36.631 board < [407213ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:31:36.631 board < [407213ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:31:36.631 board < [407213ms] DBG ---- STATUS: 0 GOOD
+01:31:36.631 board < [407219ms] DBG ---- MESSAGE_IN
+01:31:36.631 board < [407219ms] DBG ------ IN: 0x00 
+01:31:36.631 board < [407219ms] DBG -- BUS_FREE
+01:31:36.631 board < [407219ms] DBG -- BUS_BUSY
+01:31:36.631 board < [407220ms] DBG ---- SELECTION: 0
+01:31:36.632 board < [407221ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.632 board < [407221ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+01:31:36.632 board < [407222ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:31:36.632 board < [407222ms] DBG ------ Read 1x512 starting at 1
+01:31:36.632 board < [407223ms] DBG ---- DATA_IN
+01:31:36.632 board < [407225ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 20962
+01:31:36.632 board < [407225ms] DBG ---- STATUS: 0 GOOD
+01:31:36.632 board < [407230ms] DBG ---- MESSAGE_IN
+01:31:36.632 board < [407230ms] DBG ------ IN: 0x00 
+01:31:36.632 board < [407231ms] DBG -- BUS_FREE
+01:31:36.632 board < [407231ms] DBG -- BUS_BUSY
+01:31:36.632 board < [407231ms] DBG ---- SELECTION: 0
+01:31:36.633 board < [407233ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.633 board < [407233ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:31:36.633 board < [407234ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:31:36.633 board < [407234ms] DBG ------ Read 1x512 starting at 2
+01:31:36.633 board < [407235ms] DBG ---- DATA_IN
+01:31:36.633 board < [407235ms] DBG ------ Found 1 sectors in prefetch cache
+01:31:36.633 board < [407236ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 42494
+01:31:36.633 board < [407237ms] DBG ---- STATUS: 0 GOOD
+01:31:36.633 board < [407242ms] DBG ---- MESSAGE_IN
+01:31:36.633 board < [407242ms] DBG ------ IN: 0x00 
+01:31:36.633 board < [407242ms] DBG -- BUS_FREE
+01:31:36.633 board < [407243ms] DBG -- BUS_BUSY
+01:31:36.634 board < [407243ms] DBG ---- SELECTION: 0
+01:31:36.634 board < [407245ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.634 board < [407245ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:31:36.634 board < [407245ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:31:36.634 board < [407246ms] DBG ------ Read 2x512 starting at 3
+01:31:36.634 board < [407247ms] DBG ---- DATA_IN
+01:31:36.634 board < [407247ms] DBG ------ Found 2 sectors in prefetch cache
+01:31:36.634 board < [407249ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 52272
+01:31:36.634 board < [407249ms] DBG ---- STATUS: 0 GOOD
+01:31:36.634 board < [407254ms] DBG ---- MESSAGE_IN
+01:31:36.634 board < [407254ms] DBG ------ IN: 0x00 
+01:31:36.634 board < [407254ms] DBG -- BUS_FREE
+01:31:36.635 board < [407255ms] DBG -- BUS_BUSY
+01:31:36.635 board < [407255ms] DBG ---- SELECTION: 0
+01:31:36.635 board < [407256ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.635 board < [407256ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05 
+01:31:36.635 board < [407257ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:31:36.635 board < [407258ms] DBG ------ Read 1x512 starting at 5
+01:31:36.635 board < [407258ms] DBG ---- DATA_IN
+01:31:36.635 board < [407259ms] DBG ------ Found 1 sectors in prefetch cache
+01:31:36.635 board < [407260ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+01:31:36.635 board < [407260ms] DBG ---- STATUS: 0 GOOD
+01:31:36.635 board < [407361ms] DBG ---- MESSAGE_IN
+01:31:36.635 board < [407361ms] DBG ------ IN: 0x00 
+01:31:36.635 board < [407361ms] DBG -- BUS_FREE
+01:31:36.635 board < [407371ms] DBG -- BUS_BUSY
+01:31:36.635 board < [407371ms] DBG ---- SELECTION: 0
+01:31:36.635 board < [407373ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:31:36.635 board < [407373ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:31:36.635 board < [407373ms] DBG ---- STATUS: 0 GOOD
+01:31:36.636 board < [407379ms] DBG ---- MESSAGE_IN
+01:31:36.636 board < [407379ms] DBG ------ IN: 0x00 
+01:31:36.636 board < [407379ms] DBG -- BUS_FREE
+01:31:36.636 board < [407379ms] DBG -- BUS_BUSY
+01:31:36.636 board < [407380ms] DBG ---- SELECTION: 0
+01:31:36.636 board < [407381ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.636 board < [407381ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:31:36.636 board < [407382ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:31:36.636 board < [407383ms] DBG ------ Read 2x512 starting at 3
+01:31:36.636 board < [407383ms] DBG ---- DATA_IN
+01:31:36.636 board < [407384ms] DBG ------ Found 2 sectors in prefetch cache
+01:31:36.636 board < [407386ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 52272
+01:31:36.637 board < [407386ms] DBG ---- STATUS: 0 GOOD
+01:31:36.637 board < [407391ms] DBG ---- MESSAGE_IN
+01:31:36.637 board < [407392ms] DBG ------ IN: 0x00 
+01:31:36.637 board < [407392ms] DBG -- BUS_FREE
+01:31:36.637 board < [407431ms] DBG -- BUS_BUSY
+01:31:36.637 board < [407431ms] DBG ---- SELECTION: 0
+01:31:36.637 board < [407433ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:31:36.637 board < [407433ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:31:36.637 board < [407433ms] DBG ---- STATUS: 0 GOOD
+01:31:36.637 board < [407438ms] DBG ---- MESSAGE_IN
+01:31:36.637 board < [407438ms] DBG ------ IN: 0x00 
+01:31:36.637 board < [407438ms] DBG -- BUS_FREE
+01:31:36.637 board < [407438ms] DBG -- BUS_BUSY
+01:31:36.637 board < [407439ms] DBG ---- SELECTION: 0
+01:31:36.638 board < [407440ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.638 board < [407441ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+01:31:36.638 board < [407441ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:31:36.638 board < [407442ms] DBG ------ Read 1x512 starting at 1
+01:31:36.638 board < [407443ms] DBG ---- DATA_IN
+01:31:36.638 board < [407444ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 20962
+01:31:36.638 board < [407444ms] DBG ---- STATUS: 0 GOOD
+01:31:36.638 board < [407450ms] DBG ---- MESSAGE_IN
+01:31:36.638 board < [407450ms] DBG ------ IN: 0x00 
+01:31:36.638 board < [407450ms] DBG -- BUS_FREE
+01:31:36.638 board < [407450ms] DBG -- BUS_BUSY
+01:31:36.638 board < [407451ms] DBG ---- SELECTION: 0
+01:31:36.638 board < [407452ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.639 board < [407452ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:31:36.639 board < [407453ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:31:36.639 board < [407453ms] DBG ------ Read 1x512 starting at 2
+01:31:36.639 board < [407454ms] DBG ---- DATA_IN
+01:31:36.639 board < [407454ms] DBG ------ Found 1 sectors in prefetch cache
+01:31:36.639 board < [407456ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 42494
+01:31:36.639 board < [407456ms] DBG ---- STATUS: 0 GOOD
+01:31:36.639 board < [407464ms] DBG ---- MESSAGE_IN
+01:31:36.639 board < [407464ms] DBG ------ IN: 0x00 
+01:31:36.639 board < [407465ms] DBG -- BUS_FREE
+01:31:36.639 board < [407465ms] DBG -- BUS_BUSY
+01:31:36.639 board < [407465ms] DBG ---- SELECTION: 0
+01:31:36.639 board < [407467ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.639 board < [407467ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:31:36.640 board < [407468ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:31:36.640 board < [407468ms] DBG ------ Read 2x512 starting at 3
+01:31:36.640 board < [407469ms] DBG ---- DATA_IN
+01:31:36.640 board < [407469ms] DBG ------ Found 2 sectors in prefetch cache
+01:31:36.640 board < [407471ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 52272
+01:31:36.640 board < [407471ms] DBG ---- STATUS: 0 GOOD
+01:31:36.640 board < [407477ms] DBG ---- MESSAGE_IN
+01:31:36.640 board < [407477ms] DBG ------ IN: 0x00 
+01:31:36.640 board < [407477ms] DBG -- BUS_FREE
+01:31:36.640 board < [407478ms] DBG -- BUS_BUSY
+01:31:36.640 board < [407478ms] DBG ---- SELECTION: 0
+01:31:36.640 board < [407479ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:36.641 board < [407479ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05 
+01:31:36.641 board < [407480ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:31:36.641 board < [407481ms] DBG ------ Read 1x512 starting at 5
+01:31:36.641 board < [407481ms] DBG ---- DATA_IN
+01:31:36.641 board < [407482ms] DBG ------ Found 1 sectors in prefetch cache
+01:31:36.642 board < [407483ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+01:31:36.642 board < [407483ms] DBG ---- STATUS: 0 GOOD
+01:31:36.642 board < [407488ms] DBG ---- MESSAGE_IN
+01:31:36.642 board < [407489ms] DBG ------ IN: 0x00 
+01:31:36.642 board < [407489ms] DBG -- BUS_FREE
+01:31:36.642 board < [407523ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=344 scsi_wr_kbs=0 image=RE0_classic.img
+01:31:36.643 board < [407523ms] @LUN lun=1 id=2 owner=scsi sectors=205076 ro=0 scsi_rd_kbs=79 scsi_wr_kbs=0 image=RE2_EPS_HD.img
+01:31:36.643 board < [407525ms] @LUN lun=2 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=79 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:31:36.643 board < [407526ms] @OK status luns=3 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_RP2040 wifi=off
+01:31:37.088 board < [407989ms] @OK take id=0 sectors=204800 ro=0
+   1.3 s  take: 204800 sectors
+   1.3 s  REBOOT taken
+01:31:40.702 board < [411608ms] DBG -- BUS_BUSY
+01:31:40.703 board < [411608ms] DBG ---- SELECTION: 0
+01:31:40.703 board < [411609ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:31:40.717 board < [411610ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x10 0x00 
+01:31:40.718 board < [411610ms] DBG ---- DATA_IN
+01:31:40.718 board < [411612ms] DBG ---- Total IN: 16 OUT: 0 CHECKSUM: 2784
+01:31:40.718 board < [411612ms] DBG ---- STATUS: 0 GOOD
+01:31:40.718 board < [411616ms] DBG ---- MESSAGE_IN
+01:31:40.718 board < [411617ms] DBG ------ IN: 0x00 
+01:31:40.718 board < [411617ms] DBG -- BUS_FREE
+01:31:40.718 board < [411617ms] DBG ---- SELECTION: 0
+01:31:40.718 board < [411619ms] DBG ---- COMMAND: 0x28 (Read10)
+01:31:40.718 board < [411619ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:31:40.718 board < [411620ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:31:40.718 board < [411620ms] @EVENT scsi-wait id=0 cmd=0x28 timeout_ms=60000
+   4.9 s  LINE < [411620ms] @EVENT scsi-wait id=0 cmd=0x28 timeout_ms=60000
+  10.4 s  plug off: switched off
+01:31:49.253 board < [420153ms] DBG ------ Device close tray on ID 0
+01:31:49.253 board < [420153ms] @OK give id=0
+  13.5 s  LINE < [420153ms] @OK give id=0
+  13.5 s  give: false
+01:31:49.254 board < [420153ms] @EVENT scsi-wait-end id=0 result=given ms=8532
+  13.5 s  LINE < [420153ms] @EVENT scsi-wait-end id=0 result=given ms=8532
+01:31:49.254 board < [420154ms] DBG ------ Read 1x512 starting at 2
+01:31:49.254 board < [420155ms] DBG ---- DATA_IN
+01:31:50.258 board < [421162ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 42494
+01:31:50.258 board < [421163ms] DBG -- BUS_FREE
+01:31:50.258 board < [421163ms] USB media handoff: the SCSI host did not answer the command held for USB, bus reset to free the bus (host switched off during the hold?)
+  14.5 s  LINE < [421163ms] USB media handoff: the SCSI host did not answer the command held for USB, bus reset to free the bus (host switched off during the hold?)
+01:31:50.258 board < [421164ms] @EVENT scsi-host-gone
+  14.5 s  LINE < [421164ms] @EVENT scsi-host-gone
+  20.3 s  plug on: switched on
+  43.1 s  sampler answers after the power-on: true
+00:43 +1: All tests passed!
