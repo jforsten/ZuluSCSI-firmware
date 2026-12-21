@@ -1,0 +1,14 @@
+00:00 +0: loading <app>/test/hw/tmp_hostgone_hw_test.dart
+00:00 +0: scsi-host-gone on a connection kept open
+   0.3 s  OS: EPS-16 Plus mod OS release 25 (base 1.30)
+   1.1 s  take: 204800 sectors
+   1.1 s  REBOOT taken
+   5.2 s  NET < @EVENT scsi-wait id=5 cmd=0x00 timeout_ms=60000
+  10.5 s  plug off: switched off
+  13.5 s  NET < @OK give id=5
+  13.5 s  give: false
+  13.5 s  NET < @EVENT scsi-wait-end id=5 result=given ms=8283
+  14.5 s  NET < @EVENT scsi-host-gone
+  20.3 s  plug on: switched on
+  32.1 s  sampler answers after the power-on: true
+00:32 +1: All tests passed!

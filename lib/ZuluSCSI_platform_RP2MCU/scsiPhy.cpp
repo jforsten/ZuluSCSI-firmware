@@ -267,6 +267,82 @@ extern "C" bool scsiPhyReselect(uint8_t targetId, uint8_t initiatorId)
     return true;
 }
 
+/******************************************/
+/* Host watch after a USB handoff hold     */
+/******************************************/
+
+// A command held by the USB media handoff can go on long after the host sent
+// it, and the host may have been switched off meanwhile. The board then waits
+// for a handshake that never comes, keeping BSY, until a bus reset. A host
+// switched on again does not always reset the bus (the Ensoniq EPS-16 Plus
+// does not), finds it busy and stops booting; the watchdog's own bus reset
+// comes only after 15 s.
+//
+// So after a hold the handshake is watched until the command ends. When the
+// board has waited on the host for SCSI_HOST_WATCH_SAMPLES samples in a row
+// -- REQ asserted with no ACK, or ACK still asserted after REQ was released
+// -- the host is taken to be gone and the bus is reset as if RST had been
+// seen. A live host answers within microseconds, and the board's own waits
+// (SD card) have neither REQ nor ACK asserted.
+#define SCSI_HOST_WATCH_PERIOD_MS 100
+#define SCSI_HOST_WATCH_SAMPLES 10
+
+static repeating_timer_t g_host_watch_timer;
+static volatile bool g_host_watch_running;
+static volatile uint32_t g_host_watch_waiting;
+static volatile uint32_t g_host_watch_left;
+static volatile bool g_host_watch_fired;
+
+static bool host_watch_callback(repeating_timer_t *t)
+{
+    (void)t;
+    if (scsiDev.phase == BUS_FREE || scsiDev.resetFlag || g_host_watch_left == 0)
+    {
+        g_host_watch_running = false;
+        return false;
+    }
+    g_host_watch_left = g_host_watch_left - 1;
+
+    bool req = !gpio_get(SCSI_OUT_REQ); // active low
+    bool ack = SCSI_IN(ACK);
+    if (req != ack)
+    {
+        g_host_watch_waiting = g_host_watch_waiting + 1;
+        if (g_host_watch_waiting >= SCSI_HOST_WATCH_SAMPLES)
+        {
+            g_host_watch_fired = true;
+            scsiDev.resetFlag = 1;
+            g_host_watch_running = false;
+            return false;
+        }
+    }
+    else
+    {
+        g_host_watch_waiting = 0;
+    }
+    return true;
+}
+
+extern "C" void scsiPhyWatchHost(uint32_t max_ms)
+{
+    if (g_host_watch_running)
+    {
+        cancel_repeating_timer(&g_host_watch_timer);
+        g_host_watch_running = false;
+    }
+    g_host_watch_waiting = 0;
+    g_host_watch_left = max_ms / SCSI_HOST_WATCH_PERIOD_MS;
+    g_host_watch_running = add_repeating_timer_ms(SCSI_HOST_WATCH_PERIOD_MS, host_watch_callback,
+                                                  nullptr, &g_host_watch_timer);
+}
+
+extern "C" bool scsiPhyHostWatchFired()
+{
+    bool fired = g_host_watch_fired;
+    g_host_watch_fired = false;
+    return fired;
+}
+
 /************************/
 /* SCSI bus reset logic */
 /************************/

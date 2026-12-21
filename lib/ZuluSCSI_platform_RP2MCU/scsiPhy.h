@@ -56,6 +56,13 @@ extern volatile uint8_t g_scsi_ctrl_bsy;
 // Called when SCSI RST signal has been asserted, should release bus.
 void scsiPhyReset(void);
 
+// Watch the handshake of the command that goes on after a USB handoff hold,
+// for at most max_ms or until the bus is free. If the host stops answering
+// for about a second (switched off during the hold), the bus is reset as if
+// RST had been seen. scsiPhyHostWatchFired() tells, once, that it was.
+void scsiPhyWatchHost(uint32_t max_ms);
+bool scsiPhyHostWatchFired(void);
+
 // Change MSG / CD / IO signal states and wait for necessary transition time.
 // Phase argument is one of SCSI_PHASE enum values.
 void scsiEnterPhase(int phase);

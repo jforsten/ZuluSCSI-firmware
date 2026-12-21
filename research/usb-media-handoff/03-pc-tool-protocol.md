@@ -367,6 +367,7 @@ These can arrive at any time and are not replies to a command:
 | `@EVENT write-lost id=<id> sectors=<n>` | Follows a revoke: `n` sectors that were written but not yet on the SD card were dropped |
 | `@EVENT scsi-wait id=<id> cmd=<opcode> timeout_ms=<ms>` | Only with `USBMediaHandoffHoldTimeout`: the SCSI host sent a command that needs the media (for example `0x25` READ CAPACITY, or `0x00` TEST UNIT READY with `USBMediaHandoffHoldReadyCheck = 1`) while USB has it, and is kept waiting. Give the media back to let it go on. |
 | `@EVENT scsi-wait-end id=<id> result=<r> ms=<n>` | The wait has ended after `n` ms. `given`: the media came back and the command was carried out. `timeout`: it was refused. `bus-reset`: the host reset the bus. |
+| `@EVENT scsi-host-gone` | The host did not answer the command that went on after a wait, for 1 s (switched off during the wait). The board reset the bus itself, so the host finds it free when it is switched on. Nothing to do; firmware before 2026-12-22 does not send it. |
 
 ### When the SCSI host wants the media
 
@@ -406,6 +407,13 @@ as without the setting.
   used meanwhile.
 - The host waits only if its driver has no timeout of its own. The ASR-10
   booting waited 32 s and went on normally.
+- If the host is switched off during the wait, the board still sends
+  `@OK give` and `scsi-wait-end` at once, and frees the bus 1 s later
+  (`@EVENT scsi-host-gone`). Firmware before 2026-12-22 could not answer
+  serial commands until the host was back or 15 s had passed, and could
+  lose the give reply. A tool should not take a missing give reply as a
+  failed give: wait about 20 s, then ask `@status` (`owner=scsi` means the
+  give was carried out).
 
 ### When the board goes quiet: reopen the port
 

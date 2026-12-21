@@ -217,7 +217,27 @@ With `USBMediaHandoffHoldTimeout` above 0 such a command is not refused.
   `@images` and `@load` wait until the bus is free again;
 - ends with `@EVENT scsi-wait-end id=<id> result=<r> ms=<held>`:
   `given` (the command then runs normally), `timeout` (refused as before),
-  or `bus-reset` (the host reset the bus).
+  or `bus-reset` (the host reset the bus);
+- then sends what is waiting for the PC (one network poll,
+  `platform_flush_usb_log()` for at most 250 ms, another network poll)
+  before the command goes on, so `@OK give` and the event above are on
+  their way whatever happens on the bus next;
+- and starts `scsiPhyWatchHost()` for the rest of the command.
+
+A host switched off during the hold never answers the rest of the command.
+The board then waits on the handshake (REQ for the status byte, with no
+ACK) until the bus is reset, and the main loop does not run meanwhile: no
+serial commands, no log sent. The watchdog's bus reset comes only after
+15 s, and the EPS-16 Plus does not reset the bus when it is switched on: it
+finds the bus busy and stops at PLEASE INSERT DISK. `scsiPhyWatchHost()`
+(in `scsiPhy.cpp`) samples the handshake every 100 ms until the bus is free,
+for at most 60 s. After 10 samples in a row with the board waiting on the
+host -- REQ asserted and no ACK, or ACK still asserted after REQ was
+released -- it sets `scsiDev.resetFlag`, as an RST from the host would. The
+bus is free 1 s after the give, and `usbHandoffPoll()` logs
+`@EVENT scsi-host-gone`. A live host answers within microseconds, and the
+board's own waits (SD card) have neither line asserted, so normal commands
+do not trip it (tested 2026-12-22, see 06).
 
 Only commands that would be refused are held. TEST UNIT READY and the other
 commands on the allowed list answer as before, so an operation the sampler

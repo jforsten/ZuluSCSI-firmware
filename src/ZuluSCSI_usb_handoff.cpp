@@ -35,6 +35,7 @@
 #include "ZuluSCSI_gap_layout.h"
 #include "ZuluSCSI_control_api.h"
 #include "ZuluSCSI_wifi_handoff.h"
+#include "scsiPhy.h"
 
 extern SdFs SD;
 extern bool g_sdcard_present;
@@ -70,6 +71,10 @@ extern bool g_sdcard_present;
 // leaves the hold off: a media access command is refused at once while USB
 // has the media.
 #define HANDOFF_HOLD_TIMEOUT_MAX_MS 3600000
+
+// How long the handshake of a command is watched after its hold ended, see
+// scsiPhyWatchHost(). Longer than any one command of the samplers.
+#define HANDOFF_HOST_WATCH_MS 60000
 
 // Default of the setting USBMediaHandoffHoldReadyCheck: whether TEST UNIT
 // READY is held like a media access command. Off, it is answered at once
@@ -1111,6 +1116,13 @@ void usbHandoffPoll()
 {
     if (!g_commands_enabled) return;
 
+    if (scsiPhyHostWatchFired())
+    {
+        logmsg("USB media handoff: the SCSI host did not answer the command held for USB,"
+               " bus reset to free the bus (host switched off during the hold?)");
+        logmsg("@EVENT scsi-host-gone");
+    }
+
     // The bus is free: a command that was being timed did not end with a
     // status, so it is dropped.
     scsi_transfer_check();
@@ -1239,6 +1251,25 @@ bool usbHandoffHoldCommand(int scsi_id, uint8_t opcode)
 
     logmsg("@EVENT scsi-wait-end id=", scsi_id, " result=", result,
            " ms=", (int)(uint32_t)(millis() - start));
+
+    // Send the reply to the give and the event above before the command goes
+    // on. A host switched off during the hold never acknowledges the status
+    // byte, and the board then waits on the bus with nothing else running
+    // until the bus is reset (at the latest by the watchdog, after 15 s):
+    // without this the PC got "@OK give" only then, or lost it. At most
+    // 250 ms for USB, when the PC does not take the data.
+    wifiHandoffPoll(true);
+    platform_flush_usb_log();
+    wifiHandoffPoll(true);
+
+    // The host may have been switched off during the hold: then the command
+    // never ends and the bus stays busy. Have the bus reset if the host does
+    // not answer it (see scsiPhyWatchHost()).
+    if (!scsiDev.resetFlag)
+    {
+        scsiPhyWatchHost(HANDOFF_HOST_WATCH_MS);
+    }
+
     return !img.usb_hold && !scsiDev.resetFlag;
 }
 

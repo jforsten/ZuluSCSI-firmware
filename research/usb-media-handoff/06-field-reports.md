@@ -681,3 +681,47 @@ Before the card was prepared, the ASR was switched on with the board already run
 
 - [reports/2026-12-21-e16-tur-hold.log](reports/2026-12-21-e16-tur-hold.log): the board's lines with the PC's receive times, EPS-16 Plus, from the give before the take to the retake after the boot.
 - [reports/2026-12-21-eps-tur-hold.log](reports/2026-12-21-eps-tur-hold.log): the same for the classic EPS on the Mini.
+
+## 2026-12-22: EPS-16 Plus switched off during a hold; the give reply and a bus freed for the restart
+
+- **Who**: the Ensoniq app session ran the tests (the EPS-16 Plus switched with a remote-controlled plug, later runs without the user) and found both problems; the firmware session read the code, made the two changes and the builds, and flashed the board. Each part is marked.
+- **Firmware**: the problems with the release `1f322f7`. Test builds of the Pico Slim (`ZuluSCSI_Pico_2_DaynaPORT`, normal builds, the ready check from the ini): `2026-12-22T00:09:25 git:92927cb-dirty` with the flush after a hold (UF2 SHA-256 `dd197b2b257737ceb0f415ae5ce51e1684077647cbe4bfacdaae427136708aea`), then `2026-12-22T00:18:03 git:92927cb-dirty` with the host watch as well (`4a78c2df8569c76d43162c127b0f4241dc9c5e92804914ae8b59a20def90e150`).
+- **Board, SCSI host, card setup**: as in the report before this one: Pico Slim, EPS-16 Plus mod r25 with link disk ID 5, `USBMediaHandoffHoldTimeout = 60000`, `USBMediaHandoffHoldReadyCheck = 1`, `Debug = 1`.
+
+### Observations (app session), with `1f322f7`
+
+- No give (take, REBOOT, the app stopped with the disk taken): `scsi-wait id=5 cmd=0x00`, `result=timeout ms=60000`, the EPS-16 Plus at PLEASE INSERT DISK. The next app start gave the disk back; after a power cycle the EPS-16 Plus booted. As expected.
+- The EPS-16 Plus switched off during the hold, the give 3 s later, on again 30 s after: the give ended the hold (`ms=25970`), but the app's `@give` got no readable reply within 15 s. Only pieces of lines came, 1-3 s late.
+- The same with the plug, on again 1 s after the give: `@OK give` arrived, but `WATCHDOG TIMEOUT, attempting bus reset` came 14.3 s after the give, and the EPS-16 Plus, switched on meanwhile, stopped at PLEASE INSERT DISK. On again 20 s after the give, it booted.
+
+### Interpretation (firmware session)
+
+- After the give the held TEST UNIT READY goes on: the board sends the status byte and waits for ACK in a loop that only a bus reset ends (`scsiPhy.cpp`). With the host off no ACK comes, and the main loop does not run: no serial commands, and the log goes out only from the watchdog interrupt, about once a second once the loop has been stuck for a second. The replies logged at the give, before that, were sent or not depending on timing; the app's reopen of the port after 2 s without a reply (`PurgeComm`) then dropped what had arrived.
+- The board stays stuck until the watchdog's bus reset after 15 s. The EPS-16 Plus does not reset the bus at power-on: switched on before that, it found BSY asserted and gave up.
+- Two changes (02, "Holding a command until the media is back"): the board sends what is waiting for the PC when a hold ends, before the command goes on; and `scsiPhyWatchHost()` resets the bus itself when the host has not answered the handshake for 1 s, and logs `@EVENT scsi-host-gone`.
+
+### Results (app session)
+
+| Test | Result |
+|---|---|
+| Flush only: plug off during the hold, give 3 s later, on 20 s after the give | **pass**: `@OK give` and `scsi-wait-end` at once (the app's give returned in 0.023 s), boot fine |
+| Flush only: `zulu_hold` with the soft REBOOT, over USB and over Wi-Fi | **pass**, 48 of 48 operations each |
+| Both changes: plug off during the hold, give 3 s later, on 1 s after the give (the case that failed) | **pass**: `@OK give` at once; MESSAGE IN and BUS FREE 1.0 s after the give; no watchdog reset; the EPS-16 Plus booted |
+| Both changes: the same, on 20 s after the give | **pass** |
+| Both changes: the same over Wi-Fi, one network connection kept open | **pass**: `@EVENT scsi-host-gone` 1.0 s after `@OK give`, the EPS-16 Plus booted |
+| Both changes: `zulu_hold` with the soft REBOOT, over USB and over Wi-Fi | **pass**, 48 of 48 each, no `scsi-host-gone` and no watchdog line |
+
+- Over USB the `scsi-host-gone` line was not seen: the app closes the port after a give, and the EPS-16 Plus's boot output filled the 16 kB log buffer before the next open.
+- The app now waits 20 s for a give reply before reopening the port, and then asks `@status` (app session, branch `zulu-give-stuck-bus`).
+
+### Not tried
+
+- The classic EPS on the Mini with the host watch (its held command is a READ with a data phase; the watch must stay quiet there).
+- The ASR-10 with these builds.
+- A host that answers slowly on purpose; none of the samplers does.
+
+### Attachments
+
+- [reports/2026-12-22-e16-host-watch-usb.log](reports/2026-12-22-e16-host-watch-usb.log): the board's lines with the PC's receive times, from the give to 20 s after, the case that failed before (plug on 1 s after the give), over USB.
+- [reports/2026-12-22-e16-host-gone-wifi.log](reports/2026-12-22-e16-host-gone-wifi.log): the app session's test output of the same case over Wi-Fi, with the network lines.
+
