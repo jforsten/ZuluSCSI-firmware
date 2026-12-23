@@ -1,0 +1,698 @@
+00:00 +0: loading <app>/test/hw/zulu_hold_hw_test.dart
+00:00 +0: (setUpAll)
+00:00 +0: the sampler switched off and on during a run of operations: held, given back between them, booted
+01:50:46.237 ZuluSCSI on COM5 < [293662ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:50:46.243 ZuluSCSI on COM5 < [293662ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:50:46.243 ZuluSCSI on COM5 < [293662ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:50:46.243 ZuluSCSI on COM5 < [293662ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:50:46.244 ZuluSCSI on COM5 < [293662ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+   0.7 s  OS: ASR-10 mod OS release 23 (base 3.53, build "2026-12-21 r23")
+01:50:46.904 ZuluSCSI on COM5 < [294325ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:50:46.904 ZuluSCSI on COM5 < [294325ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:50:46.904 ZuluSCSI on COM5 < [294325ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:50:46.905 ZuluSCSI on COM5 < [294325ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:50:46.905 ZuluSCSI on COM5 < [294325ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+   1.1 s  check: ok: ZuluSCSI 9B4A9E701B4F5F54 on COM5 | ok: USB disk: drive I:, P:, Q:, T: (detected) | ok: SCSI ID 0: with the sampler, 100.0 MB | ok: A sampler switched on while the app works on the disk waits for it (up to 60 s)
+01:50:47.604 ZuluSCSI on COM5 < [295039ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:50:47.604 ZuluSCSI on COM5 < [295039ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:50:47.605 ZuluSCSI on COM5 < [295039ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:50:47.605 ZuluSCSI on COM5 < [295039ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:50:47.605 ZuluSCSI on COM5 < [295039ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+01:50:47.619 ZuluSCSI on COM5 < [295045ms] @OK take id=0 sectors=204800 ro=0
+01:50:48.998 ZuluSCSI on COM5 < [296431ms] DBG ------ Device close tray on ID 0
+01:50:48.998 ZuluSCSI on COM5 < [296431ms] @OK give id=0
+01:50:49.917 ZuluSCSI on COM5 < [296495ms] DBG -- BUS_BUSY
+01:50:49.918 ZuluSCSI on COM5 < [296496ms] DBG ---- SELECTION: 0
+01:50:49.918 ZuluSCSI on COM5 < [296497ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:49.918 ZuluSCSI on COM5 < [296497ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:49.918 ZuluSCSI on COM5 < [296497ms] DBG ---- DATA_IN
+01:50:49.918 ZuluSCSI on COM5 < [296497ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:49.918 ZuluSCSI on COM5 < [296497ms] DBG ---- STATUS: 0 GOOD
+01:50:49.918 ZuluSCSI on COM5 < [296502ms] DBG ---- MESSAGE_IN
+01:50:49.918 ZuluSCSI on COM5 < [296502ms] DBG ------ IN: 0x00 
+01:50:49.918 ZuluSCSI on COM5 < [296502ms] DBG -- BUS_FREE
+01:50:49.918 ZuluSCSI on COM5 < [296502ms] DBG -- BUS_BUSY
+01:50:49.918 ZuluSCSI on COM5 < [296502ms] DBG ---- SELECTION: 0
+01:50:49.918 ZuluSCSI on COM5 < [296504ms] DBG ---- COMMAND: 0x12 (Inquiry)
+01:50:49.918 ZuluSCSI on COM5 < [296504ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+01:50:49.918 ZuluSCSI on COM5 < [296504ms] DBG ---- DATA_IN
+01:50:49.918 ZuluSCSI on COM5 < [296504ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+01:50:49.919 ZuluSCSI on COM5 < [296504ms] DBG ---- STATUS: 0 GOOD
+01:50:49.919 ZuluSCSI on COM5 < [296512ms] DBG ---- MESSAGE_IN
+01:50:49.919 ZuluSCSI on COM5 < [296512ms] DBG ------ IN: 0x00 
+01:50:49.919 ZuluSCSI on COM5 < [296512ms] DBG -- BUS_FREE
+01:50:49.919 ZuluSCSI on COM5 < [296513ms] DBG -- BUS_BUSY
+01:50:49.919 ZuluSCSI on COM5 < [296513ms] DBG ---- SELECTION: 0
+01:50:49.919 ZuluSCSI on COM5 < [296514ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:49.919 ZuluSCSI on COM5 < [296514ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:49.919 ZuluSCSI on COM5 < [296514ms] DBG ---- DATA_IN
+01:50:49.919 ZuluSCSI on COM5 < [296515ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:49.919 ZuluSCSI on COM5 < [296515ms] DBG ---- STATUS: 0 GOOD
+01:50:49.919 ZuluSCSI on COM5 < [296518ms] DBG ---- MESSAGE_IN
+01:50:49.919 ZuluSCSI on COM5 < [296518ms] DBG ------ IN: 0x00 
+01:50:49.919 ZuluSCSI on COM5 < [296519ms] DBG -- BUS_FREE
+01:50:49.919 ZuluSCSI on COM5 < [296519ms] DBG -- BUS_BUSY
+01:50:49.919 ZuluSCSI on COM5 < [296519ms] DBG ---- SELECTION: 0
+01:50:49.919 ZuluSCSI on COM5 < [296520ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+01:50:49.919 ZuluSCSI on COM5 < [296520ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+01:50:49.920 ZuluSCSI on COM5 < [296520ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+01:50:49.920 ZuluSCSI on COM5 < [296520ms] DBG ---- DATA_IN
+01:50:49.920 ZuluSCSI on COM5 < [296521ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 62481
+01:50:49.920 ZuluSCSI on COM5 < [296521ms] DBG ---- STATUS: 0 GOOD
+01:50:49.920 ZuluSCSI on COM5 < [296525ms] DBG ---- MESSAGE_IN
+01:50:49.920 ZuluSCSI on COM5 < [296525ms] DBG ------ IN: 0x00 
+01:50:49.920 ZuluSCSI on COM5 < [296525ms] DBG -- BUS_FREE
+01:50:49.920 ZuluSCSI on COM5 < [296525ms] DBG -- BUS_BUSY
+01:50:49.920 ZuluSCSI on COM5 < [296525ms] DBG ---- SELECTION: 0
+01:50:49.920 ZuluSCSI on COM5 < [296527ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:50:49.920 ZuluSCSI on COM5 < [296527ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:50:49.920 ZuluSCSI on COM5 < [296527ms] DBG ---- STATUS: 0 GOOD
+01:50:49.920 ZuluSCSI on COM5 < [296530ms] DBG ---- MESSAGE_IN
+01:50:49.920 ZuluSCSI on COM5 < [296531ms] DBG ------ IN: 0x00 
+01:50:49.920 ZuluSCSI on COM5 < [296531ms] DBG -- BUS_FREE
+01:50:49.920 ZuluSCSI on COM5 < [296531ms] DBG -- BUS_BUSY
+01:50:49.920 ZuluSCSI on COM5 < [296531ms] DBG ---- SELECTION: 0
+01:50:49.920 ZuluSCSI on COM5 < [296532ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:49.920 ZuluSCSI on COM5 < [296532ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:50:49.921 ZuluSCSI on COM5 < [296532ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:50:49.922 ZuluSCSI on COM5 < [296532ms] DBG ------ Read 1x512 starting at 2
+01:50:49.923 ZuluSCSI on COM5 < [296533ms] DBG ---- DATA_IN
+01:50:49.923 ZuluSCSI on COM5 < [296539ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 38713
+01:50:49.923 ZuluSCSI on COM5 < [296539ms] DBG ---- STATUS: 0 GOOD
+01:50:49.923 ZuluSCSI on COM5 < [296543ms] DBG ---- MESSAGE_IN
+01:50:49.923 ZuluSCSI on COM5 < [296543ms] DBG ------ IN: 0x00 
+01:50:49.923 ZuluSCSI on COM5 < [296543ms] DBG -- BUS_FREE
+01:50:49.923 ZuluSCSI on COM5 < [296544ms] DBG -- BUS_BUSY
+01:50:49.923 ZuluSCSI on COM5 < [296544ms] DBG ---- SELECTION: 0
+01:50:49.923 ZuluSCSI on COM5 < [296545ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:49.923 ZuluSCSI on COM5 < [296545ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:50:49.923 ZuluSCSI on COM5 < [296545ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:50:49.923 ZuluSCSI on COM5 < [296545ms] DBG ------ Read 2x512 starting at 3
+01:50:49.923 ZuluSCSI on COM5 < [296545ms] DBG ---- DATA_IN
+01:50:49.923 ZuluSCSI on COM5 < [296546ms] DBG ------ Found 2 sectors in prefetch cache
+01:50:49.923 ZuluSCSI on COM5 < [296558ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 29252
+01:50:49.923 ZuluSCSI on COM5 < [296558ms] DBG ---- STATUS: 0 GOOD
+01:50:49.923 ZuluSCSI on COM5 < [296562ms] DBG ---- MESSAGE_IN
+01:50:49.923 ZuluSCSI on COM5 < [296562ms] DBG ------ IN: 0x00 
+01:50:49.924 ZuluSCSI on COM5 < [296562ms] DBG -- BUS_FREE
+01:50:49.924 ZuluSCSI on COM5 < [296563ms] DBG -- BUS_BUSY
+01:50:49.924 ZuluSCSI on COM5 < [296563ms] DBG ---- SELECTION: 0
+01:50:49.924 ZuluSCSI on COM5 < [296564ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:49.924 ZuluSCSI on COM5 < [296564ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+01:50:49.924 ZuluSCSI on COM5 < [296564ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:50:49.924 ZuluSCSI on COM5 < [296564ms] DBG ------ Read 1x512 starting at 1
+01:50:49.924 ZuluSCSI on COM5 < [296565ms] DBG ---- DATA_IN
+01:50:49.924 ZuluSCSI on COM5 < [296566ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 13254
+01:50:49.924 ZuluSCSI on COM5 < [296566ms] DBG ---- STATUS: 0 GOOD
+01:50:49.924 ZuluSCSI on COM5 < [296570ms] DBG ---- MESSAGE_IN
+01:50:49.924 ZuluSCSI on COM5 < [296570ms] DBG ------ IN: 0x00 
+01:50:49.924 ZuluSCSI on COM5 < [296570ms] DBG -- BUS_FREE
+01:50:49.924 ZuluSCSI on COM5 < [296571ms] DBG -- BUS_BUSY
+01:50:49.924 ZuluSCSI on COM5 < [296571ms] DBG ---- SELECTION: 0
+01:50:49.924 ZuluSCSI on COM5 < [296572ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:49.924 ZuluSCSI on COM5 < [296572ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:50:49.924 ZuluSCSI on COM5 < [296572ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:50:49.925 ZuluSCSI on COM5 < [296572ms] DBG ------ Read 1x512 starting at 2
+01:50:49.925 ZuluSCSI on COM5 < [296573ms] DBG ---- DATA_IN
+01:50:49.925 ZuluSCSI on COM5 < [296573ms] DBG ------ Found 1 sectors in prefetch cache
+01:50:49.925 ZuluSCSI on COM5 < [296574ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 38713
+01:50:49.925 ZuluSCSI on COM5 < [296574ms] DBG ---- STATUS: 0 GOOD
+01:50:49.925 ZuluSCSI on COM5 < [296578ms] DBG ---- MESSAGE_IN
+01:50:49.925 ZuluSCSI on COM5 < [296578ms] DBG ------ IN: 0x00 
+01:50:49.925 ZuluSCSI on COM5 < [296578ms] DBG -- BUS_FREE
+01:50:49.925 ZuluSCSI on COM5 < [296579ms] DBG -- BUS_BUSY
+01:50:49.925 ZuluSCSI on COM5 < [296579ms] DBG ---- SELECTION: 0
+01:50:49.925 ZuluSCSI on COM5 < [296581ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:49.925 ZuluSCSI on COM5 < [296581ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:50:49.925 ZuluSCSI on COM5 < [296581ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:50:49.925 ZuluSCSI on COM5 < [296581ms] DBG ------ Read 2x512 starting at 3
+01:50:49.925 ZuluSCSI on COM5 < [296581ms] DBG ---- DATA_IN
+01:50:49.925 ZuluSCSI on COM5 < [296581ms] DBG ------ Found 2 sectors in prefetch cache
+01:50:49.925 ZuluSCSI on COM5 < [296584ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 29252
+01:50:49.925 ZuluSCSI on COM5 < [296584ms] DBG ---- STATUS: 0 GOOD
+01:50:49.926 ZuluSCSI on COM5 < [296588ms] DBG ---- MESSAGE_IN
+01:50:49.926 ZuluSCSI on COM5 < [296588ms] DBG ------ IN: 0x00 
+01:50:49.926 ZuluSCSI on COM5 < [296588ms] DBG -- BUS_FREE
+01:50:49.926 ZuluSCSI on COM5 < [297335ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=130 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:50:49.927 ZuluSCSI on COM5 < [297335ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:50:49.927 ZuluSCSI on COM5 < [297335ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:50:49.927 ZuluSCSI on COM5 < [297335ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:50:49.927 ZuluSCSI on COM5 < [297335ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+01:50:49.931 ZuluSCSI on COM5 < [297367ms] @OK take id=0 sectors=204800 ro=0
+   5.4 s  power cycle: reboot
+   5.5 s  power: REBOOT taken
+   5.8 s  put 1: 6
+   5.8 s  erase 1: [6]
+01:50:52.482 ZuluSCSI on COM5 < [299906ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=130 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:50:52.482 ZuluSCSI on COM5 < [299906ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:50:52.482 ZuluSCSI on COM5 < [299906ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:50:52.482 ZuluSCSI on COM5 < [299906ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:50:52.482 ZuluSCSI on COM5 < [299906ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+   7.5 s  put 2: 6
+   7.5 s  erase 2: [6]
+   9.1 s  put 3: 6
+   9.1 s  erase 3: [6]
+01:50:54.972 ZuluSCSI on COM5 < [302405ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=130 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:50:54.973 ZuluSCSI on COM5 < [302405ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:50:54.973 ZuluSCSI on COM5 < [302405ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:50:54.975 ZuluSCSI on COM5 < [302405ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:50:54.975 ZuluSCSI on COM5 < [302405ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  10.7 s  put 4: 6
+  10.7 s  erase 4: [6]
+01:50:57.477 ZuluSCSI on COM5 < [304905ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=130 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:50:57.477 ZuluSCSI on COM5 < [304905ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:50:57.477 ZuluSCSI on COM5 < [304905ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:50:57.477 ZuluSCSI on COM5 < [304905ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:50:57.477 ZuluSCSI on COM5 < [304906ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+01:50:57.866 ZuluSCSI on COM5 < [305291ms] DBG -- BUS_BUSY
+01:50:57.866 ZuluSCSI on COM5 < [305291ms] DBG -- BUS_FREE
+01:50:57.987 ZuluSCSI on COM5 < [305422ms] DBG -- BUS_BUSY
+01:50:57.987 ZuluSCSI on COM5 < [305422ms] DBG -- BUS_FREE
+  12.2 s  put 5: 6
+  12.3 s  erase 5: [6]
+01:50:58.122 ZuluSCSI on COM5 < [305553ms] DBG -- BUS_BUSY
+01:50:58.122 ZuluSCSI on COM5 < [305553ms] DBG -- BUS_FREE
+01:50:58.256 ZuluSCSI on COM5 < [305685ms] DBG -- BUS_BUSY
+01:50:58.256 ZuluSCSI on COM5 < [305685ms] DBG ---- SELECTION: 4
+01:50:58.256 ZuluSCSI on COM5 < [305686ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.257 ZuluSCSI on COM5 < [305686ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.272 ZuluSCSI on COM5 < [305686ms] DBG ---- DATA_IN
+01:50:58.272 ZuluSCSI on COM5 < [305687ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.272 ZuluSCSI on COM5 < [305687ms] DBG ---- STATUS: 0 GOOD
+01:50:58.272 ZuluSCSI on COM5 < [305694ms] DBG ---- MESSAGE_IN
+01:50:58.272 ZuluSCSI on COM5 < [305694ms] DBG ------ IN: 0x00 
+01:50:58.272 ZuluSCSI on COM5 < [305694ms] DBG -- BUS_FREE
+01:50:58.272 ZuluSCSI on COM5 < [305695ms] DBG -- BUS_BUSY
+01:50:58.272 ZuluSCSI on COM5 < [305695ms] DBG ---- SELECTION: 4
+01:50:58.272 ZuluSCSI on COM5 < [305696ms] DBG ---- COMMAND: 0x12 (Inquiry)
+01:50:58.273 ZuluSCSI on COM5 < [305696ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+01:50:58.273 ZuluSCSI on COM5 < [305696ms] DBG ---- DATA_IN
+01:50:58.273 ZuluSCSI on COM5 < [305697ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+01:50:58.273 ZuluSCSI on COM5 < [305697ms] DBG ---- STATUS: 0 GOOD
+01:50:58.273 ZuluSCSI on COM5 < [305704ms] DBG ---- MESSAGE_IN
+01:50:58.273 ZuluSCSI on COM5 < [305704ms] DBG ------ IN: 0x00 
+01:50:58.273 ZuluSCSI on COM5 < [305704ms] DBG -- BUS_FREE
+01:50:58.273 ZuluSCSI on COM5 < [305704ms] DBG -- BUS_BUSY
+01:50:58.273 ZuluSCSI on COM5 < [305704ms] DBG ---- SELECTION: 4
+01:50:58.287 ZuluSCSI on COM5 < [305706ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.287 ZuluSCSI on COM5 < [305706ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.287 ZuluSCSI on COM5 < [305706ms] DBG ---- DATA_IN
+01:50:58.287 ZuluSCSI on COM5 < [305706ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.287 ZuluSCSI on COM5 < [305706ms] DBG ---- STATUS: 0 GOOD
+01:50:58.287 ZuluSCSI on COM5 < [305713ms] DBG ---- MESSAGE_IN
+01:50:58.287 ZuluSCSI on COM5 < [305713ms] DBG ------ IN: 0x00 
+01:50:58.287 ZuluSCSI on COM5 < [305713ms] DBG -- BUS_FREE
+01:50:58.287 ZuluSCSI on COM5 < [305713ms] DBG -- BUS_BUSY
+01:50:58.288 ZuluSCSI on COM5 < [305713ms] DBG ---- SELECTION: 4
+01:50:58.288 ZuluSCSI on COM5 < [305715ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+01:50:58.288 ZuluSCSI on COM5 < [305715ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+01:50:58.301 ZuluSCSI on COM5 < [305715ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+01:50:58.301 ZuluSCSI on COM5 < [305715ms] DBG ---- DATA_IN
+01:50:58.301 ZuluSCSI on COM5 < [305715ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 54282
+01:50:58.301 ZuluSCSI on COM5 < [305715ms] DBG ---- STATUS: 0 GOOD
+01:50:58.301 ZuluSCSI on COM5 < [305722ms] DBG ---- MESSAGE_IN
+01:50:58.301 ZuluSCSI on COM5 < [305722ms] DBG ------ IN: 0x00 
+01:50:58.302 ZuluSCSI on COM5 < [305722ms] DBG -- BUS_FREE
+01:50:58.302 ZuluSCSI on COM5 < [305725ms] DBG ---- SELECTION: 4
+01:50:58.302 ZuluSCSI on COM5 < [305727ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:50:58.302 ZuluSCSI on COM5 < [305727ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:50:58.302 ZuluSCSI on COM5 < [305727ms] DBG ---- STATUS: 0 GOOD
+01:50:58.302 ZuluSCSI on COM5 < [305732ms] DBG ---- MESSAGE_IN
+01:50:58.302 ZuluSCSI on COM5 < [305733ms] DBG ------ IN: 0x00 
+01:50:58.302 ZuluSCSI on COM5 < [305733ms] DBG -- BUS_FREE
+01:50:58.302 ZuluSCSI on COM5 < [305733ms] DBG -- BUS_BUSY
+01:50:58.302 ZuluSCSI on COM5 < [305733ms] DBG ---- SELECTION: 4
+01:50:58.302 ZuluSCSI on COM5 < [305734ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:58.302 ZuluSCSI on COM5 < [305734ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:50:58.302 ZuluSCSI on COM5 < [305734ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:50:58.302 ZuluSCSI on COM5 < [305734ms] DBG ------ Read 1x512 starting at 2
+01:50:58.302 ZuluSCSI on COM5 < [305735ms] DBG ---- DATA_IN
+01:50:58.316 ZuluSCSI on COM5 < [305740ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 43730
+01:50:58.316 ZuluSCSI on COM5 < [305740ms] DBG ---- STATUS: 0 GOOD
+01:50:58.316 ZuluSCSI on COM5 < [305747ms] DBG ---- MESSAGE_IN
+01:50:58.316 ZuluSCSI on COM5 < [305747ms] DBG ------ IN: 0x00 
+01:50:58.316 ZuluSCSI on COM5 < [305747ms] DBG -- BUS_FREE
+01:50:58.316 ZuluSCSI on COM5 < [305747ms] DBG -- BUS_BUSY
+01:50:58.316 ZuluSCSI on COM5 < [305747ms] DBG ---- SELECTION: 4
+01:50:58.317 ZuluSCSI on COM5 < [305749ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:58.317 ZuluSCSI on COM5 < [305749ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:50:58.317 ZuluSCSI on COM5 < [305749ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:50:58.317 ZuluSCSI on COM5 < [305749ms] DBG ------ Read 2x512 starting at 3
+01:50:58.317 ZuluSCSI on COM5 < [305749ms] DBG ---- DATA_IN
+01:50:58.317 ZuluSCSI on COM5 < [305749ms] DBG ------ Found 2 sectors in prefetch cache
+01:50:58.331 ZuluSCSI on COM5 < [305760ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 51474
+01:50:58.331 ZuluSCSI on COM5 < [305760ms] DBG ---- STATUS: 0 GOOD
+01:50:58.346 ZuluSCSI on COM5 < [305767ms] DBG ---- MESSAGE_IN
+01:50:58.346 ZuluSCSI on COM5 < [305767ms] DBG ------ IN: 0x00 
+01:50:58.346 ZuluSCSI on COM5 < [305767ms] DBG -- BUS_FREE
+01:50:58.346 ZuluSCSI on COM5 < [305770ms] DBG ---- SELECTION: 2
+01:50:58.346 ZuluSCSI on COM5 < [305771ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.347 ZuluSCSI on COM5 < [305771ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.347 ZuluSCSI on COM5 < [305771ms] DBG ---- DATA_IN
+01:50:58.347 ZuluSCSI on COM5 < [305772ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.347 ZuluSCSI on COM5 < [305772ms] DBG ---- STATUS: 0 GOOD
+01:50:58.347 ZuluSCSI on COM5 < [305781ms] DBG ---- MESSAGE_IN
+01:50:58.347 ZuluSCSI on COM5 < [305781ms] DBG ------ IN: 0x00 
+01:50:58.347 ZuluSCSI on COM5 < [305781ms] DBG -- BUS_FREE
+01:50:58.347 ZuluSCSI on COM5 < [305781ms] DBG -- BUS_BUSY
+01:50:58.347 ZuluSCSI on COM5 < [305781ms] DBG ---- SELECTION: 2
+01:50:58.347 ZuluSCSI on COM5 < [305782ms] DBG ---- COMMAND: 0x12 (Inquiry)
+01:50:58.361 ZuluSCSI on COM5 < [305782ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+01:50:58.361 ZuluSCSI on COM5 < [305782ms] DBG ---- DATA_IN
+01:50:58.362 ZuluSCSI on COM5 < [305783ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+01:50:58.362 ZuluSCSI on COM5 < [305783ms] DBG ---- STATUS: 0 GOOD
+01:50:58.362 ZuluSCSI on COM5 < [305793ms] DBG ---- MESSAGE_IN
+01:50:58.362 ZuluSCSI on COM5 < [305794ms] DBG ------ IN: 0x00 
+01:50:58.362 ZuluSCSI on COM5 < [305794ms] DBG -- BUS_FREE
+01:50:58.362 ZuluSCSI on COM5 < [305794ms] DBG -- BUS_BUSY
+01:50:58.362 ZuluSCSI on COM5 < [305794ms] DBG ---- SELECTION: 2
+01:50:58.362 ZuluSCSI on COM5 < [305795ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.377 ZuluSCSI on COM5 < [305795ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.377 ZuluSCSI on COM5 < [305795ms] DBG ---- DATA_IN
+01:50:58.377 ZuluSCSI on COM5 < [305796ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.377 ZuluSCSI on COM5 < [305796ms] DBG ---- STATUS: 0 GOOD
+01:50:58.377 ZuluSCSI on COM5 < [305800ms] DBG ---- MESSAGE_IN
+01:50:58.377 ZuluSCSI on COM5 < [305800ms] DBG ------ IN: 0x00 
+01:50:58.377 ZuluSCSI on COM5 < [305800ms] DBG -- BUS_FREE
+01:50:58.377 ZuluSCSI on COM5 < [305800ms] DBG -- BUS_BUSY
+01:50:58.377 ZuluSCSI on COM5 < [305800ms] DBG ---- SELECTION: 2
+01:50:58.378 ZuluSCSI on COM5 < [305802ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+01:50:58.392 ZuluSCSI on COM5 < [305802ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+01:50:58.392 ZuluSCSI on COM5 < [305802ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+01:50:58.392 ZuluSCSI on COM5 < [305802ms] DBG ---- DATA_IN
+01:50:58.392 ZuluSCSI on COM5 < [305802ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 62481
+01:50:58.392 ZuluSCSI on COM5 < [305802ms] DBG ---- STATUS: 0 GOOD
+01:50:58.392 ZuluSCSI on COM5 < [305809ms] DBG ---- MESSAGE_IN
+01:50:58.392 ZuluSCSI on COM5 < [305809ms] DBG ------ IN: 0x00 
+01:50:58.393 ZuluSCSI on COM5 < [305809ms] DBG -- BUS_FREE
+01:50:58.393 ZuluSCSI on COM5 < [305812ms] DBG ---- SELECTION: 2
+01:50:58.393 ZuluSCSI on COM5 < [305814ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:50:58.393 ZuluSCSI on COM5 < [305814ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:50:58.393 ZuluSCSI on COM5 < [305814ms] DBG ---- STATUS: 0 GOOD
+01:50:58.393 ZuluSCSI on COM5 < [305822ms] DBG ---- MESSAGE_IN
+01:50:58.393 ZuluSCSI on COM5 < [305823ms] DBG ------ IN: 0x00 
+01:50:58.393 ZuluSCSI on COM5 < [305823ms] DBG -- BUS_FREE
+01:50:58.393 ZuluSCSI on COM5 < [305823ms] DBG -- BUS_BUSY
+01:50:58.393 ZuluSCSI on COM5 < [305823ms] DBG ---- SELECTION: 2
+01:50:58.393 ZuluSCSI on COM5 < [305824ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:58.393 ZuluSCSI on COM5 < [305824ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:50:58.393 ZuluSCSI on COM5 < [305824ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:50:58.393 ZuluSCSI on COM5 < [305824ms] DBG ------ Read 1x512 starting at 2
+01:50:58.393 ZuluSCSI on COM5 < [305825ms] DBG ---- DATA_IN
+01:50:58.407 ZuluSCSI on COM5 < [305830ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 43778
+01:50:58.407 ZuluSCSI on COM5 < [305830ms] DBG ---- STATUS: 0 GOOD
+01:50:58.408 ZuluSCSI on COM5 < [305837ms] DBG ---- MESSAGE_IN
+01:50:58.408 ZuluSCSI on COM5 < [305837ms] DBG ------ IN: 0x00 
+01:50:58.408 ZuluSCSI on COM5 < [305837ms] DBG -- BUS_FREE
+01:50:58.408 ZuluSCSI on COM5 < [305837ms] DBG -- BUS_BUSY
+01:50:58.408 ZuluSCSI on COM5 < [305837ms] DBG ---- SELECTION: 2
+01:50:58.408 ZuluSCSI on COM5 < [305839ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:58.408 ZuluSCSI on COM5 < [305839ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:50:58.408 ZuluSCSI on COM5 < [305839ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:50:58.408 ZuluSCSI on COM5 < [305839ms] DBG ------ Read 2x512 starting at 3
+01:50:58.408 ZuluSCSI on COM5 < [305839ms] DBG ---- DATA_IN
+01:50:58.408 ZuluSCSI on COM5 < [305839ms] DBG ------ Found 2 sectors in prefetch cache
+01:50:58.421 ZuluSCSI on COM5 < [305849ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 17203
+01:50:58.421 ZuluSCSI on COM5 < [305849ms] DBG ---- STATUS: 0 GOOD
+01:50:58.421 ZuluSCSI on COM5 < [305859ms] DBG ---- MESSAGE_IN
+01:50:58.421 ZuluSCSI on COM5 < [305859ms] DBG ------ IN: 0x00 
+01:50:58.421 ZuluSCSI on COM5 < [305859ms] DBG -- BUS_FREE
+01:50:58.436 ZuluSCSI on COM5 < [305860ms] DBG -- BUS_BUSY
+01:50:58.436 ZuluSCSI on COM5 < [305860ms] DBG ---- SELECTION: 1
+01:50:58.436 ZuluSCSI on COM5 < [305861ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.436 ZuluSCSI on COM5 < [305861ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.436 ZuluSCSI on COM5 < [305861ms] DBG ---- DATA_IN
+01:50:58.436 ZuluSCSI on COM5 < [305862ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.436 ZuluSCSI on COM5 < [305862ms] DBG ---- STATUS: 0 GOOD
+01:50:58.437 ZuluSCSI on COM5 < [305870ms] DBG ---- MESSAGE_IN
+01:50:58.437 ZuluSCSI on COM5 < [305870ms] DBG ------ IN: 0x00 
+01:50:58.437 ZuluSCSI on COM5 < [305870ms] DBG -- BUS_FREE
+01:50:58.437 ZuluSCSI on COM5 < [305870ms] DBG -- BUS_BUSY
+01:50:58.437 ZuluSCSI on COM5 < [305871ms] DBG ---- SELECTION: 1
+01:50:58.451 ZuluSCSI on COM5 < [305872ms] DBG ---- COMMAND: 0x12 (Inquiry)
+01:50:58.451 ZuluSCSI on COM5 < [305872ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+01:50:58.451 ZuluSCSI on COM5 < [305872ms] DBG ---- DATA_IN
+01:50:58.452 ZuluSCSI on COM5 < [305873ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 7388
+01:50:58.452 ZuluSCSI on COM5 < [305873ms] DBG ---- STATUS: 0 GOOD
+01:50:58.452 ZuluSCSI on COM5 < [305877ms] DBG ---- MESSAGE_IN
+01:50:58.452 ZuluSCSI on COM5 < [305877ms] DBG ------ IN: 0x00 
+01:50:58.452 ZuluSCSI on COM5 < [305877ms] DBG -- BUS_FREE
+01:50:58.452 ZuluSCSI on COM5 < [305878ms] DBG -- BUS_BUSY
+01:50:58.452 ZuluSCSI on COM5 < [305878ms] DBG ---- SELECTION: 1
+01:50:58.452 ZuluSCSI on COM5 < [305879ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.452 ZuluSCSI on COM5 < [305879ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.453 ZuluSCSI on COM5 < [305879ms] DBG ---- DATA_IN
+01:50:58.466 ZuluSCSI on COM5 < [305880ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.466 ZuluSCSI on COM5 < [305880ms] DBG ---- STATUS: 0 GOOD
+01:50:58.466 ZuluSCSI on COM5 < [305887ms] DBG ---- MESSAGE_IN
+01:50:58.466 ZuluSCSI on COM5 < [305887ms] DBG ------ IN: 0x00 
+01:50:58.466 ZuluSCSI on COM5 < [305887ms] DBG -- BUS_FREE
+01:50:58.466 ZuluSCSI on COM5 < [305890ms] DBG ---- SELECTION: 1
+01:50:58.466 ZuluSCSI on COM5 < [305892ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+01:50:58.467 ZuluSCSI on COM5 < [305892ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+01:50:58.467 ZuluSCSI on COM5 < [305892ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+01:50:58.468 ZuluSCSI on COM5 < [305892ms] DBG ---- DATA_IN
+01:50:58.468 ZuluSCSI on COM5 < [305892ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 61464
+01:50:58.468 ZuluSCSI on COM5 < [305892ms] DBG ---- STATUS: 0 GOOD
+01:50:58.468 ZuluSCSI on COM5 < [305901ms] DBG ---- MESSAGE_IN
+01:50:58.468 ZuluSCSI on COM5 < [305901ms] DBG ------ IN: 0x00 
+01:50:58.468 ZuluSCSI on COM5 < [305901ms] DBG -- BUS_FREE
+01:50:58.468 ZuluSCSI on COM5 < [305901ms] DBG -- BUS_BUSY
+01:50:58.468 ZuluSCSI on COM5 < [305901ms] DBG ---- SELECTION: 1
+01:50:58.481 ZuluSCSI on COM5 < [305903ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+01:50:58.481 ZuluSCSI on COM5 < [305903ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+01:50:58.481 ZuluSCSI on COM5 < [305903ms] DBG ---- STATUS: 0 GOOD
+01:50:58.481 ZuluSCSI on COM5 < [305910ms] DBG ---- MESSAGE_IN
+01:50:58.481 ZuluSCSI on COM5 < [305910ms] DBG ------ IN: 0x00 
+01:50:58.481 ZuluSCSI on COM5 < [305911ms] DBG -- BUS_FREE
+01:50:58.482 ZuluSCSI on COM5 < [305911ms] DBG -- BUS_BUSY
+01:50:58.482 ZuluSCSI on COM5 < [305911ms] DBG ---- SELECTION: 1
+01:50:58.482 ZuluSCSI on COM5 < [305912ms] DBG ---- COMMAND: 0x28 (Read10)
+01:50:58.482 ZuluSCSI on COM5 < [305912ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:50:58.482 ZuluSCSI on COM5 < [305912ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:50:58.482 ZuluSCSI on COM5 < [305912ms] DBG ------ Read 1x512 starting at 2
+01:50:58.482 ZuluSCSI on COM5 < [305913ms] DBG ---- DATA_IN
+01:50:58.497 ZuluSCSI on COM5 < [305918ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 5352
+01:50:58.497 ZuluSCSI on COM5 < [305918ms] DBG ---- STATUS: 0 GOOD
+01:50:58.497 ZuluSCSI on COM5 < [305924ms] DBG ---- MESSAGE_IN
+01:50:58.497 ZuluSCSI on COM5 < [305925ms] DBG ------ IN: 0x00 
+01:50:58.497 ZuluSCSI on COM5 < [305925ms] DBG -- BUS_FREE
+01:50:58.497 ZuluSCSI on COM5 < [305930ms] DBG ---- SELECTION: 0
+01:50:58.497 ZuluSCSI on COM5 < [305932ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.512 ZuluSCSI on COM5 < [305932ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.512 ZuluSCSI on COM5 < [305932ms] DBG ---- DATA_IN
+01:50:58.512 ZuluSCSI on COM5 < [305932ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.512 ZuluSCSI on COM5 < [305932ms] DBG ---- STATUS: 0 GOOD
+01:50:58.512 ZuluSCSI on COM5 < [305942ms] DBG ---- MESSAGE_IN
+01:50:58.512 ZuluSCSI on COM5 < [305942ms] DBG ------ IN: 0x00 
+01:50:58.512 ZuluSCSI on COM5 < [305942ms] DBG -- BUS_FREE
+01:50:58.512 ZuluSCSI on COM5 < [305943ms] DBG -- BUS_BUSY
+01:50:58.512 ZuluSCSI on COM5 < [305943ms] DBG ---- SELECTION: 0
+01:50:58.526 ZuluSCSI on COM5 < [305944ms] DBG ---- COMMAND: 0x12 (Inquiry)
+01:50:58.526 ZuluSCSI on COM5 < [305944ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+01:50:58.526 ZuluSCSI on COM5 < [305944ms] DBG ---- DATA_IN
+01:50:58.526 ZuluSCSI on COM5 < [305945ms] DBG ------ Device close tray on ID 0 ignored, media is handed to USB
+01:50:58.526 ZuluSCSI on COM5 < [305945ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+01:50:58.526 ZuluSCSI on COM5 < [305945ms] DBG ---- STATUS: 0 GOOD
+01:50:58.526 ZuluSCSI on COM5 < [305953ms] DBG ---- MESSAGE_IN
+01:50:58.526 ZuluSCSI on COM5 < [305953ms] DBG ------ IN: 0x00 
+01:50:58.526 ZuluSCSI on COM5 < [305953ms] DBG -- BUS_FREE
+01:50:58.526 ZuluSCSI on COM5 < [305953ms] DBG -- BUS_BUSY
+01:50:58.526 ZuluSCSI on COM5 < [305953ms] DBG ---- SELECTION: 0
+01:50:58.526 ZuluSCSI on COM5 < [305954ms] DBG ---- COMMAND: 0x03 (RequestSense)
+01:50:58.526 ZuluSCSI on COM5 < [305954ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+01:50:58.526 ZuluSCSI on COM5 < [305954ms] DBG ---- DATA_IN
+01:50:58.526 ZuluSCSI on COM5 < [305955ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+01:50:58.526 ZuluSCSI on COM5 < [305955ms] DBG ---- STATUS: 0 GOOD
+01:50:58.526 ZuluSCSI on COM5 < [305962ms] DBG ---- MESSAGE_IN
+01:50:58.526 ZuluSCSI on COM5 < [305962ms] DBG ------ IN: 0x00 
+01:50:58.526 ZuluSCSI on COM5 < [305962ms] DBG -- BUS_FREE
+01:50:58.526 ZuluSCSI on COM5 < [305962ms] DBG -- BUS_BUSY
+01:50:58.527 ZuluSCSI on COM5 < [305962ms] DBG ---- SELECTION: 0
+01:50:58.542 ZuluSCSI on COM5 < [305964ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+01:50:58.542 ZuluSCSI on COM5 < [305964ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+01:50:58.542 ZuluSCSI on COM5 < [305964ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+01:50:58.542 ZuluSCSI on COM5 < [305964ms] @EVENT scsi-wait id=0 cmd=0x25 timeout_ms=60000
+01:51:00.041 ZuluSCSI on COM5 < [307464ms] USB media handoff: SCSI ID 0, 9371 sectors written in 316 SD card writes, 30 of them from USB callbacks
+01:51:00.043 ZuluSCSI on COM5 < [307464ms] DBG ------ Device close tray on ID 0
+01:51:00.043 ZuluSCSI on COM5 < [307464ms] @OK give id=0
+01:51:00.043 ZuluSCSI on COM5 < [307464ms] @EVENT scsi-wait-end id=0 result=given ms=1500
+  14.2 s  put 6: 6
+01:51:06.034 ZuluSCSI on COM5 < D
+01:51:06.034 ZuluSCSI on COM5 < [307495ms] DBG ---- MESSAGE_IN
+01:51:06.034 ZuluSCSI on COM5 < [307495ms] DBG ------ IN: 0x00 
+01:51:06.034 ZuluSCSI on COM5 < [307495ms] DBG -- BUS_FREE
+01:51:06.034 ZuluSCSI on COM5 < [307495ms] DBG -- BUS_BUSY
+01:51:06.034 ZuluSCSI on COM5 < [307495ms] DBG ---- SELECTION: 0
+01:51:06.034 ZuluSCSI on COM5 < [307496ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.034 ZuluSCSI on COM5 < [307496ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:51:06.034 ZuluSCSI on COM5 < [307496ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:51:06.034 ZuluSCSI on COM5 < [307496ms] DBG ------ Read 2x512 starting at 3
+01:51:06.035 ZuluSCSI on COM5 < [307497ms] DBG ---- DATA_IN
+01:51:06.035 ZuluSCSI on COM5 < [307497ms] DBG ------ Found 2 sectors in prefetch cache
+01:51:06.035 ZuluSCSI on COM5 < [307508ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 35977
+01:51:06.035 ZuluSCSI on COM5 < [307508ms] DBG ---- STATUS: 0 GOOD
+01:51:06.035 ZuluSCSI on COM5 < [307515ms] DBG ---- MESSAGE_IN
+01:51:06.035 ZuluSCSI on COM5 < [307515ms] DBG ------ IN: 0x00 
+01:51:06.035 ZuluSCSI on COM5 < [307515ms] DBG -- BUS_FREE
+01:51:06.035 ZuluSCSI on COM5 < [307566ms] DBG -- BUS_BUSY
+01:51:06.035 ZuluSCSI on COM5 < [307566ms] DBG ---- SELECTION: 0
+01:51:06.035 ZuluSCSI on COM5 < [307567ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.035 ZuluSCSI on COM5 < [307567ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+01:51:06.035 ZuluSCSI on COM5 < [307567ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:51:06.035 ZuluSCSI on COM5 < [307567ms] DBG ------ Read 1x512 starting at 1
+01:51:06.035 ZuluSCSI on COM5 < [307568ms] DBG ---- DATA_IN
+01:51:06.035 ZuluSCSI on COM5 < [307573ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 13254
+01:51:06.035 ZuluSCSI on COM5 < [307573ms] DBG ---- STATUS: 0 GOOD
+01:51:06.036 ZuluSCSI on COM5 < [307580ms] DBG ---- MESSAGE_IN
+01:51:06.036 ZuluSCSI on COM5 < [307580ms] DBG ------ IN: 0x00 
+01:51:06.036 ZuluSCSI on COM5 < [307580ms] DBG -- BUS_FREE
+01:51:06.036 ZuluSCSI on COM5 < [307580ms] DBG -- BUS_BUSY
+01:51:06.036 ZuluSCSI on COM5 < [307580ms] DBG ---- SELECTION: 0
+01:51:06.036 ZuluSCSI on COM5 < [307582ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.036 ZuluSCSI on COM5 < [307582ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+01:51:06.036 ZuluSCSI on COM5 < [307582ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:51:06.036 ZuluSCSI on COM5 < [307582ms] DBG ------ Read 1x512 starting at 2
+01:51:06.036 ZuluSCSI on COM5 < [307582ms] DBG ---- DATA_IN
+01:51:06.036 ZuluSCSI on COM5 < [307582ms] DBG ------ Found 1 sectors in prefetch cache
+01:51:06.036 ZuluSCSI on COM5 < [307587ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 38618
+01:51:06.036 ZuluSCSI on COM5 < [307587ms] DBG ---- STATUS: 0 GOOD
+01:51:06.036 ZuluSCSI on COM5 < [307597ms] DBG ---- MESSAGE_IN
+01:51:06.036 ZuluSCSI on COM5 < [307597ms] DBG ------ IN: 0x00 
+01:51:06.037 ZuluSCSI on COM5 < [307597ms] DBG -- BUS_FREE
+01:51:06.037 ZuluSCSI on COM5 < [307598ms] DBG -- BUS_BUSY
+01:51:06.037 ZuluSCSI on COM5 < [307598ms] DBG ---- SELECTION: 0
+01:51:06.037 ZuluSCSI on COM5 < [307599ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.037 ZuluSCSI on COM5 < [307599ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+01:51:06.037 ZuluSCSI on COM5 < [307599ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:51:06.037 ZuluSCSI on COM5 < [307599ms] DBG ------ Read 2x512 starting at 3
+01:51:06.038 ZuluSCSI on COM5 < [307599ms] DBG ---- DATA_IN
+01:51:06.038 ZuluSCSI on COM5 < [307600ms] DBG ------ Found 2 sectors in prefetch cache
+01:51:06.038 ZuluSCSI on COM5 < [307610ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 35977
+01:51:06.038 ZuluSCSI on COM5 < [307610ms] DBG ---- STATUS: 0 GOOD
+01:51:06.038 ZuluSCSI on COM5 < [307616ms] DBG ---- MESSAGE_IN
+01:51:06.038 ZuluSCSI on COM5 < [307616ms] DBG ------ IN: 0x00 
+01:51:06.038 ZuluSCSI on COM5 < [307616ms] DBG -- BUS_FREE
+01:51:06.038 ZuluSCSI on COM5 < [308698ms] DBG -- BUS_BUSY
+01:51:06.038 ZuluSCSI on COM5 < [308699ms] DBG ---- SELECTION: 0
+01:51:06.038 ZuluSCSI on COM5 < [308700ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.038 ZuluSCSI on COM5 < [308700ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x13 
+01:51:06.038 ZuluSCSI on COM5 < [308700ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:51:06.038 ZuluSCSI on COM5 < [308700ms] DBG ------ Read 1x512 starting at 19
+01:51:06.038 ZuluSCSI on COM5 < [308700ms] DBG ---- DATA_IN
+01:51:06.038 ZuluSCSI on COM5 < [308706ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 23542
+01:51:06.038 ZuluSCSI on COM5 < [308706ms] DBG ---- STATUS: 0 GOOD
+01:51:06.038 ZuluSCSI on COM5 < [308712ms] DBG ---- MESSAGE_IN
+01:51:06.038 ZuluSCSI on COM5 < [308712ms] DBG ------ IN: 0x00 
+01:51:06.038 ZuluSCSI on COM5 < [308712ms] DBG -- BUS_FREE
+01:51:06.039 ZuluSCSI on COM5 < [308712ms] DBG -- BUS_BUSY
+01:51:06.039 ZuluSCSI on COM5 < [308712ms] DBG ---- SELECTION: 0
+01:51:06.039 ZuluSCSI on COM5 < [308714ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.039 ZuluSCSI on COM5 < [308714ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x09 0x9F 
+01:51:06.039 ZuluSCSI on COM5 < [308714ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+01:51:06.039 ZuluSCSI on COM5 < [308714ms] DBG ------ Read 2x512 starting at 2463
+01:51:06.039 ZuluSCSI on COM5 < [308714ms] DBG ---- DATA_IN
+01:51:06.039 ZuluSCSI on COM5 < [308725ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 64626
+01:51:06.039 ZuluSCSI on COM5 < [308725ms] DBG ---- STATUS: 0 GOOD
+01:51:06.039 ZuluSCSI on COM5 < [308731ms] DBG ---- MESSAGE_IN
+01:51:06.039 ZuluSCSI on COM5 < [308731ms] DBG ------ IN: 0x00 
+01:51:06.039 ZuluSCSI on COM5 < [308731ms] DBG -- BUS_FREE
+01:51:06.039 ZuluSCSI on COM5 < [308736ms] DBG -- BUS_BUSY
+01:51:06.039 ZuluSCSI on COM5 < [308736ms] DBG ---- SELECTION: 0
+01:51:06.039 ZuluSCSI on COM5 < [308737ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.039 ZuluSCSI on COM5 < [308737ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x09 0xA1 
+01:51:06.039 ZuluSCSI on COM5 < [308737ms] DBG ------ OUT: 0x00 0x00 0x39 0x00 
+01:51:06.039 ZuluSCSI on COM5 < [308737ms] DBG ------ Read 57x512 starting at 2465
+01:51:06.039 ZuluSCSI on COM5 < [308737ms] DBG ---- DATA_IN
+01:51:06.039 ZuluSCSI on COM5 < [308738ms] DBG ------ Found 16 sectors in prefetch cache
+01:51:06.039 ZuluSCSI on COM5 < [309029ms] DBG ---- Total IN: 29184 OUT: 0 CHECKSUM: 51817
+01:51:06.039 ZuluSCSI on COM5 < [309029ms] DBG ---- STATUS: 0 GOOD
+01:51:06.040 ZuluSCSI on COM5 < [309036ms] DBG ---- MESSAGE_IN
+01:51:06.040 ZuluSCSI on COM5 < [309036ms] DBG ------ IN: 0x00 
+01:51:06.040 ZuluSCSI on COM5 < [309036ms] DBG -- BUS_FREE
+01:51:06.040 ZuluSCSI on COM5 < [309038ms] DBG -- BUS_BUSY
+01:51:06.040 ZuluSCSI on COM5 < [309039ms] DBG ---- SELECTION: 0
+01:51:06.040 ZuluSCSI on COM5 < [309040ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.040 ZuluSCSI on COM5 < [309040ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x14 
+01:51:06.040 ZuluSCSI on COM5 < [309040ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:51:06.040 ZuluSCSI on COM5 < [309040ms] DBG ------ Read 1x512 starting at 20
+01:51:06.040 ZuluSCSI on COM5 < [309040ms] DBG ---- DATA_IN
+01:51:06.040 ZuluSCSI on COM5 < [309046ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 46817
+01:51:06.040 ZuluSCSI on COM5 < [309046ms] DBG ---- STATUS: 0 GOOD
+01:51:06.040 ZuluSCSI on COM5 < [309052ms] DBG ---- MESSAGE_IN
+01:51:06.040 ZuluSCSI on COM5 < [309052ms] DBG ------ IN: 0x00 
+01:51:06.040 ZuluSCSI on COM5 < [309052ms] DBG -- BUS_FREE
+01:51:06.040 ZuluSCSI on COM5 < [309055ms] DBG -- BUS_BUSY
+01:51:06.040 ZuluSCSI on COM5 < [309055ms] DBG ---- SELECTION: 0
+01:51:06.040 ZuluSCSI on COM5 < [309056ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.040 ZuluSCSI on COM5 < [309056ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x09 0xDA 
+01:51:06.040 ZuluSCSI on COM5 < [309056ms] DBG ------ OUT: 0x00 0x00 0x40 0x00 
+01:51:06.040 ZuluSCSI on COM5 < [309056ms] DBG ------ Read 64x512 starting at 2522
+01:51:06.041 ZuluSCSI on COM5 < [309057ms] DBG ---- DATA_IN
+01:51:06.041 ZuluSCSI on COM5 < [309385ms] DBG ---- Total IN: 32768 OUT: 0 CHECKSUM: 60117
+01:51:06.041 ZuluSCSI on COM5 < [309385ms] DBG ---- STATUS: 0 GOOD
+01:51:06.041 ZuluSCSI on COM5 < [309392ms] DBG ---- MESSAGE_IN
+01:51:06.041 ZuluSCSI on COM5 < [309392ms] DBG ------ IN: 0x00 
+01:51:06.041 ZuluSCSI on COM5 < [309392ms] DBG -- BUS_FREE
+01:51:06.041 ZuluSCSI on COM5 < [309403ms] DBG -- BUS_BUSY
+01:51:06.041 ZuluSCSI on COM5 < [309403ms] DBG ---- SELECTION: 0
+01:51:06.041 ZuluSCSI on COM5 < [309404ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.041 ZuluSCSI on COM5 < [309404ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x15 
+01:51:06.041 ZuluSCSI on COM5 < [309404ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:51:06.041 ZuluSCSI on COM5 < [309404ms] DBG ------ Read 1x512 starting at 21
+01:51:06.041 ZuluSCSI on COM5 < [309404ms] DBG ---- DATA_IN
+01:51:06.041 ZuluSCSI on COM5 < [309410ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 48513
+01:51:06.041 ZuluSCSI on COM5 < [309410ms] DBG ---- STATUS: 0 GOOD
+01:51:06.041 ZuluSCSI on COM5 < [309416ms] DBG ---- MESSAGE_IN
+01:51:06.041 ZuluSCSI on COM5 < [309417ms] DBG ------ IN: 0x00 
+01:51:06.041 ZuluSCSI on COM5 < [309417ms] DBG -- BUS_FREE
+01:51:06.041 ZuluSCSI on COM5 < [309426ms] DBG -- BUS_BUSY
+01:51:06.041 ZuluSCSI on COM5 < [309426ms] DBG ---- SELECTION: 0
+01:51:06.041 ZuluSCSI on COM5 < [309427ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.042 ZuluSCSI on COM5 < [309427ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x0A 0x1A 
+01:51:06.042 ZuluSCSI on COM5 < [309427ms] DBG ------ OUT: 0x00 0x01 0x02 0x00 
+01:51:06.042 ZuluSCSI on COM5 < [309427ms] DBG ------ Read 258x512 starting at 2586
+01:51:06.042 ZuluSCSI on COM5 < [309428ms] DBG ---- DATA_IN
+01:51:06.042 ZuluSCSI on COM5 < [310749ms] DBG ---- Total IN: 132096 OUT: 0 CHECKSUM: 18423
+01:51:06.042 ZuluSCSI on COM5 < [310749ms] DBG ---- STATUS: 0 GOOD
+01:51:06.042 ZuluSCSI on COM5 < [310756ms] DBG ---- MESSAGE_IN
+01:51:06.042 ZuluSCSI on COM5 < [310756ms] DBG ------ IN: 0x00 
+01:51:06.042 ZuluSCSI on COM5 < [310756ms] DBG -- BUS_FREE
+01:51:06.042 ZuluSCSI on COM5 < [310756ms] DBG -- BUS_BUSY
+01:51:06.042 ZuluSCSI on COM5 < [310756ms] DBG ---- SELECTION: 0
+01:51:06.042 ZuluSCSI on COM5 < [310757ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.042 ZuluSCSI on COM5 < [310757ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x0B 0x1C 
+01:51:06.042 ZuluSCSI on COM5 < [310757ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:51:06.042 ZuluSCSI on COM5 < [310757ms] DBG ------ Read 1x512 starting at 2844
+01:51:06.042 ZuluSCSI on COM5 < [310758ms] DBG ---- DATA_IN
+01:51:06.042 ZuluSCSI on COM5 < [310758ms] DBG ------ Found 1 sectors in prefetch cache
+01:51:06.042 ZuluSCSI on COM5 < [310763ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 32995
+01:51:06.042 ZuluSCSI on COM5 < [310763ms] DBG ---- STATUS: 0 GOOD
+01:51:06.042 ZuluSCSI on COM5 < [310770ms] DBG ---- MESSAGE_IN
+01:51:06.042 ZuluSCSI on COM5 < [310770ms] DBG ------ IN: 0x00 
+01:51:06.043 ZuluSCSI on COM5 < [310770ms] DBG -- BUS_FREE
+01:51:06.043 ZuluSCSI on COM5 < [310770ms] DBG -- BUS_BUSY
+01:51:06.043 ZuluSCSI on COM5 < [310771ms] DBG ---- SELECTION: 0
+01:51:06.043 ZuluSCSI on COM5 < [310772ms] DBG ---- COMMAND: 0x28 (Read10)
+01:51:06.043 ZuluSCSI on COM5 < [310772ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05 
+01:51:06.043 ZuluSCSI on COM5 < [310772ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+01:51:06.043 ZuluSCSI on COM5 < [310772ms] DBG ------ Read 1x512 starting at 5
+01:51:06.043 ZuluSCSI on COM5 < [310772ms] DBG ---- DATA_IN
+01:51:06.043 ZuluSCSI on COM5 < [310777ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+01:51:06.043 ZuluSCSI on COM5 < [310777ms] DBG ---- STATUS: 0 GOOD
+01:51:06.043 ZuluSCSI on COM5 < [310785ms] DBG ---- MESSAGE_IN
+01:51:06.043 ZuluSCSI on COM5 < [310785ms] DBG ------ IN: 0x00 
+01:51:06.043 ZuluSCSI on COM5 < [310785ms] DBG -- BUS_FREE
+01:51:06.043 ZuluSCSI on COM5 < [313456ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:06.043 ZuluSCSI on COM5 < [313456ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:06.043 ZuluSCSI on COM5 < [313456ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:06.043 ZuluSCSI on COM5 < [313456ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:06.043 ZuluSCSI on COM5 < [313456ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  20.9 s  erase 6: [6]
+01:51:06.048 ZuluSCSI on COM5 < [313483ms] @OK take id=0 sectors=204800 ro=0
+  22.5 s  put 7: 6
+  22.6 s  erase 7: [6]
+01:51:09.124 ZuluSCSI on COM5 < [316547ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:09.124 ZuluSCSI on COM5 < [316547ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:09.124 ZuluSCSI on COM5 < [316547ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:09.124 ZuluSCSI on COM5 < [316547ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:09.124 ZuluSCSI on COM5 < [316547ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  24.2 s  put 8: 6
+  24.3 s  erase 8: [6]
+01:51:11.613 ZuluSCSI on COM5 < [319048ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:11.614 ZuluSCSI on COM5 < [319048ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:11.614 ZuluSCSI on COM5 < [319048ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:11.614 ZuluSCSI on COM5 < [319048ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:11.614 ZuluSCSI on COM5 < [319048ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  25.9 s  put 9: 6
+  25.9 s  erase 9: [6]
+  27.5 s  put 10: 6
+  27.6 s  erase 10: [6]
+01:51:14.118 ZuluSCSI on COM5 < [321548ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:14.118 ZuluSCSI on COM5 < [321548ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:14.118 ZuluSCSI on COM5 < [321548ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:14.118 ZuluSCSI on COM5 < [321548ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:14.118 ZuluSCSI on COM5 < [321548ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  29.2 s  put 11: 6
+  29.3 s  erase 11: [6]
+01:51:16.623 ZuluSCSI on COM5 < [324048ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:16.623 ZuluSCSI on COM5 < [324048ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:16.623 ZuluSCSI on COM5 < [324048ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:16.623 ZuluSCSI on COM5 < [324048ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:16.623 ZuluSCSI on COM5 < [324049ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  31.0 s  put 12: 6
+  31.0 s  erase 12: [6]
+  32.6 s  put 13: 6
+  32.6 s  erase 13: [6]
+01:51:19.114 ZuluSCSI on COM5 < [326547ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:19.114 ZuluSCSI on COM5 < [326547ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:19.114 ZuluSCSI on COM5 < [326547ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:19.114 ZuluSCSI on COM5 < [326547ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:19.114 ZuluSCSI on COM5 < [326548ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  34.2 s  put 14: 6
+  34.2 s  erase 14: [6]
+  35.8 s  put 15: 6
+  35.8 s  erase 15: [6]
+01:51:21.620 ZuluSCSI on COM5 < [329048ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:21.620 ZuluSCSI on COM5 < [329048ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:21.620 ZuluSCSI on COM5 < [329048ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:21.620 ZuluSCSI on COM5 < [329048ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:21.620 ZuluSCSI on COM5 < [329048ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  37.3 s  put 16: 6
+  37.4 s  erase 16: [6]
+01:51:24.124 ZuluSCSI on COM5 < [331548ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:24.124 ZuluSCSI on COM5 < [331548ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:24.124 ZuluSCSI on COM5 < [331548ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:24.124 ZuluSCSI on COM5 < [331548ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:24.124 ZuluSCSI on COM5 < [331548ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  38.9 s  put 17: 6
+  39.0 s  erase 17: [6]
+  40.5 s  put 18: 6
+  40.5 s  erase 18: [6]
+01:51:26.613 ZuluSCSI on COM5 < [334048ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:26.614 ZuluSCSI on COM5 < [334048ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:26.614 ZuluSCSI on COM5 < [334048ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:26.614 ZuluSCSI on COM5 < [334048ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:26.614 ZuluSCSI on COM5 < [334048ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  42.1 s  put 19: 6
+  42.1 s  erase 19: [6]
+01:51:29.119 ZuluSCSI on COM5 < [336548ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:29.119 ZuluSCSI on COM5 < [336548ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:29.119 ZuluSCSI on COM5 < [336548ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:29.119 ZuluSCSI on COM5 < [336548ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:29.119 ZuluSCSI on COM5 < [336548ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  43.7 s  put 20: 6
+  43.7 s  erase 20: [6]
+  45.3 s  put 21: 6
+  45.3 s  erase 21: [6]
+01:51:31.623 ZuluSCSI on COM5 < [339047ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:31.623 ZuluSCSI on COM5 < [339047ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:31.623 ZuluSCSI on COM5 < [339048ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:31.623 ZuluSCSI on COM5 < [339048ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:31.623 ZuluSCSI on COM5 < [339048ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  46.9 s  put 22: 6
+  46.9 s  erase 22: [6]
+01:51:34.114 ZuluSCSI on COM5 < [341548ms] @LUN lun=0 id=0 owner=usb sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:34.114 ZuluSCSI on COM5 < [341548ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:34.114 ZuluSCSI on COM5 < [341548ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:34.114 ZuluSCSI on COM5 < [341548ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:34.114 ZuluSCSI on COM5 < [341548ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+  48.5 s  put 23: 6
+  48.5 s  erase 23: [6]
+  50.0 s  put 24: 6
+01:51:36.199 ZuluSCSI on COM5 < [343633ms] USB media handoff: SCSI ID 0, 28165 sectors written in 957 SD card writes, 93 of them from USB callbacks
+01:51:36.199 ZuluSCSI on COM5 < [343633ms] DBG ------ Device close tray on ID 0
+01:51:36.199 ZuluSCSI on COM5 < [343633ms] @OK give id=0
+  50.4 s  erase 24: [6]
+  50.4 s  run over: 48 operations
+01:51:36.554 ZuluSCSI on COM5 < [343988ms] @LUN lun=0 id=0 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=99 scsi_wr_kbs=0 image=RE0_asr_link.img
+01:51:36.554 ZuluSCSI on COM5 < [343988ms] @LUN lun=1 id=1 owner=scsi sectors=196608 ro=0 scsi_rd_kbs=87 scsi_wr_kbs=0 image=ZP1_handoff_test.img
+01:51:36.555 ZuluSCSI on COM5 < [343988ms] @LUN lun=2 id=2 owner=scsi sectors=204800 ro=0 scsi_rd_kbs=92 scsi_wr_kbs=0 image=RE2_E16TEST.img
+01:51:36.555 ZuluSCSI on COM5 < [343988ms] @LUN lun=3 id=4 owner=scsi sectors=359008 ro=1 scsi_rd_kbs=92 scsi_wr_kbs=0 image=CDR-4_AS_Archive.iso
+01:51:36.555 ZuluSCSI on COM5 < [343988ms] @OK status luns=4 take_quiet_ms=500 take_timeout_ms=5000 hold_timeout_ms=60000 hold_ready_check=1 platform=ZuluSCSI_Pico_2_DaynaPORT wifi=192.168.0.207:4321
+01:51:36.570 ZuluSCSI on COM5 < [343995ms] @OK take id=0 sectors=204800 ro=0
+01:51:38.145 ZuluSCSI on COM5 < [345573ms] DBG ------ Device close tray on ID 0
+01:51:38.145 ZuluSCSI on COM5 < [345573ms] @OK give id=0
+  52.3 s  after: 0 ASR MOD R23, 1 FLUTE 3, 2 PIANO 241, 3 JAZZ BASS, 4 JAZZ DRUMS, 5 HWTEST SAVE, 9 BLUES RONDO, 10 ED-001 BANK
+00:52 +1: (tearDownAll)
+00:52 +1: All tests passed!

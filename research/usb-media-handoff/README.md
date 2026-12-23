@@ -40,6 +40,7 @@ The reason for all three is the same and is described in
 | Know whether the images could be reached over Wi-Fi instead of USB | [08-wifi-access-feasibility.md](08-wifi-access-feasibility.md): a study, not built |
 | Reach the images over Wi-Fi | [09-wifi-handoff.md](09-wifi-handoff.md): prototype on the branch `feature/wifi-handoff`, Pico 2 W only, tested with an ASR-10 |
 | Know how fast the handoff can get | [10-handoff-speed.md](10-handoff-speed.md): where a job's time goes, and two buffer experiments that did not help much |
+| Read the log or update the firmware over Wi-Fi | [11-wifi-log-and-update-plan.md](11-wifi-log-and-update-plan.md): a plan, not built |
 
 ## Files
 
@@ -55,6 +56,7 @@ The reason for all three is the same and is described in
 | `08-wifi-access-feasibility.md` | Study, not implemented: reading and writing the images over Wi-Fi on Pico W boards, with the same take and give |
 | `09-wifi-handoff.md` | The Wi-Fi media handoff prototype: settings, the TCP protocol (commands and sector data), test results |
 | `10-handoff-speed.md` | Speed study: a job's time, the TCP window and USB buffer test builds (`src/speedtest/`), measured results |
+| `11-wifi-log-and-update-plan.md` | Plan: the log and a firmware update over Wi-Fi, with the commands, steps, tests and open questions |
 | `firmware/` | The tested firmware build |
 | `tools/handoff.py` | Send one command (`status`, `take`, `give`) and print the reply |
 | `tools/handoff_console.py` | Keep the serial port open, record the log to a file, send commands |

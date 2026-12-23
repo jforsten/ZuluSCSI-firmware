@@ -730,3 +730,54 @@ Before the card was prepared, the ASR was switched on with the board already run
 - [reports/2026-12-22-eps-host-watch.log](reports/2026-12-22-eps-host-watch.log): the board's lines from the give to 20 s after, classic EPS with the release, plug on 0.8 s after the give.
 - [reports/2026-12-22-eps-host-gone-usb.log](reports/2026-12-22-eps-host-gone-usb.log): the app session's test output and the board's lines, classic EPS with the release, the port kept open through the give.
 
+
+## 2026-12-22: ASR-10 with the release b5acf95: the hold and the app's restart tests pass; the ready check does not come into play; the boot scans every ID before it loads
+
+- **Who**: the Ensoniq app session ran the tests and sent the results as a message; the firmware session checked the board's lines in the logs. Each part is marked.
+- **Firmware**: the release `b5acf95` on the Pico Slim (`ZuluSCSI_Pico_2_DaynaPORT_handoff.uf2`, SHA-256 as in the report before this one).
+- **Board**: ZuluSCSI Pico Slim (Pico 2 W), over USB.
+- **SCSI host**: ASR-10 with mod OS r23 (base 3.53, build "2026-12-21 r23").
+- **PC**: Windows 11, the Ensoniq app's hardware tests `zulu_boot_hw_test` and `zulu_hold_hw_test`.
+- **Card setup**: `RE0_asr_link.img` (100 MB, ASR OS r23 in entry 0) at ID 0, `ZP1_handoff_test.img` at ID 1, `RE2_E16TEST.img` at ID 2, `CDR-4_AS_Archive.iso` at ID 4 (read-only). The EPS-16 Plus link disk `RE5_link.img` was moved out of the way for these tests. `USBMediaHandoffHoldTimeout = 60000`, `USBMediaHandoffHoldReadyCheck = 1` (`hold_ready_check=1` in `@status`), `Debug = 1`.
+- **Boot-order run** (07:41-07:50): `RE7_boottest.img` at ID 7 as well, a copy of `RE0_asr_link.img` with the stock OS 3.53 installed in its entry 0 by the app (take and give of ID 7). ID 0 kept the mod OS r23.
+
+### Results (app session)
+
+| Test | Result | What was seen |
+|---|---|---|
+| `zulu_boot`: the link read once a second through a soft REBOOT | **pass** | 10 reads, 8 refused by the app with "The sampler does not answer over MIDI" while the ASR restarted; reads worked again about 20 s after the restart, link check OK. Nothing was held: the app takes the disk only after the sampler answers. |
+| `zulu_hold`: puts and erases of entry 6 (`SADOWSKY.efe`) through a soft REBOOT | **pass** | 48 of 48 operations. `[305964ms] @EVENT scsi-wait id=0 cmd=0x25 timeout_ms=60000`, then `[307464ms] @EVENT scsi-wait-end id=0 result=given ms=1500`; the ASR booted r23. No `scsi-host-gone`, no watchdog line. |
+| Boot order with an OS at ID 7: soft REBOOT from r23 | ASR at ID 7's OS | The ASR came back to its Load page but answered no SysEx. Stock 3.53 has SYS-EX off by default, so this points to the stock OS from ID 7. |
+| Boot order with an OS at ID 7: plug cycle, serial log | **ID 7 first** | Selections: ID 7 19 times, ID 0 7, ID 1 6, ID 2 7, ID 4 7. Blocks read: ID 7 393 (the OS), ID 0 3, ID 1 1, ID 2 3, ID 4 3. |
+| Restore: `RE7_boottest.img` moved out of the way, plug cycle | as expected | The ASR boots mod r23 from ID 0 again. |
+
+- The first copy of `RE7_boottest.img` was cut short when the PC went to sleep. `@status` then showed `id=7 unavailable=not-contiguous`, and the board refused to hand that image to USB (02, the `not-contiguous` reason). A second copy, made with Windows `Copy-Item`, was contiguous.
+
+### Checked by the firmware session
+
+- During the take in `zulu_hold`, the ASR's boot goes through the IDs from the highest down: 4, 2, 1, then 0. For each ID: REQUEST SENSE, INQUIRY, REQUEST SENSE, READ CAPACITY, TEST UNIT READY, then one or two READ(10)s. IDs 4, 2 and 1 are not taken and are answered GOOD.
+- On the taken ID 0, READ CAPACITY comes before TEST UNIT READY. The board holds the READ CAPACITY, so the ASR sends no TEST UNIT READY to ID 0 during the hold. There is no `scsi-wait … cmd=0x00` in either log. With the ASR-10, `USBMediaHandoffHoldReadyCheck` changes nothing.
+- After the give, the held READ CAPACITY completes, and the boot's READ(10)s on ID 0 follow within 35 ms (`[307495ms]` onwards).
+- No `@ERR`, no `Command … refused`, no bus reset and no `WATCHDOG` line in either log.
+- Boot-order log (plug cycle, 9 s of board output): the ASR first goes through every ID from the highest down, 7, 4, 2, 1, 0, with the same commands per ID as above. It reads blocks 2 to 4 of each disk (only block 2 of ID 1, the test pattern image). Only then does it go back to ID 7, for 12 more selections, and reads the OS from there. The selection counts agree with the app session's.
+
+### Interpretation
+
+- The host watch (`scsiPhyWatchHost`) stayed quiet with a live ASR-10. It has now been seen quiet on all three samplers with a held command, and has fired only with the host switched off.
+- Boot order: the ASR scans every ID first, highest down, and then loads the OS from the highest ID whose disk has an OS in entry 0. With an OS at ID 7 and at ID 0, it loaded from ID 7.
+- Earlier, while the tests were being set up, the app session saw one more case. With `RE5_link.img` (EPS-16 Plus mod OS r25 in entry 0) at ID 5, the ASR stopped at PLEASE INSERT DISK. With that disk removed and the ASR OS at ID 0, it booted r23 from ID 0, past ID 4, ID 2 and ID 1, which have no OS. So another model's OS at a higher ID stops the boot; the ASR does not fall back to a lower ID. The EPS-16 Plus link disk at ID 5 and the ASR's at ID 0 cannot both be on the bus when the ASR boots.
+- The ASR's own steps are in the app session's study note "SCSI boot order.md" (jforsten/ensoniq_study pull request 156).
+
+### Not tried
+
+- An ASR-10 switched off during a hold (the case of the report before this one).
+- The hold over Wi-Fi with the ASR-10.
+- The Mini RP2040 with the ASR-10.
+- The boot order with an ASR OS at a higher ID and another model's OS at a lower ID.
+
+### Attachments
+
+- [reports/2026-12-22-asr-zulu-boot.log](reports/2026-12-22-asr-zulu-boot.log): the app's `zulu_boot` test output with the board's lines, paths shortened to `<app>`.
+- [reports/2026-12-22-asr-zulu-hold.log](reports/2026-12-22-asr-zulu-hold.log): the app's `zulu_hold` test output with the board's lines, paths shortened to `<app>`.
+- [reports/2026-12-22-asr-boot-id7.log](reports/2026-12-22-asr-boot-id7.log): the board's raw serial output during the plug cycle with an OS at ID 7 (`Debug = 1`, no ini lines).
+- Photos of the ASR's display were taken. They are not in the repository.

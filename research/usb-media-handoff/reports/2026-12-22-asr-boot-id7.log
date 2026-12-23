@@ -1,0 +1,510 @@
+[570644ms] DBG -- BUS_BUSY
+[570644ms] DBG ---- SELECTION: 7
+[570645ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[570645ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[570645ms] DBG ---- DATA_IN
+[570646ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[570646ms] DBG ---- STATUS: 0 GOOD
+[570650ms] DBG ---- MESSAGE_IN
+[570650ms] DBG ------ IN: 0x00 
+[570650ms] DBG -- BUS_FREE
+[570650ms] DBG -- BUS_BUSY
+[570651ms] DBG ---- SELECTION: 7
+[570652ms] DBG ---- COMMAND: 0x12 (Inquiry)
+[570652ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+[570652ms] DBG ---- DATA_IN
+[570653ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+[570653ms] DBG ---- STATUS: 0 GOOD
+[570659ms] DBG ---- MESSAGE_IN
+[570660ms] DBG ------ IN: 0x00 
+[570660ms] DBG -- BUS_FREE
+[570660ms] DBG -- BUS_BUSY
+[570660ms] DBG ---- SELECTION: 7
+[570661ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[570661ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[570661ms] DBG ---- DATA_IN
+[570662ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[570662ms] DBG ---- STATUS: 0 GOOD
+[570669ms] DBG ---- MESSAGE_IN
+[570669ms] DBG ------ IN: 0x00 
+[570669ms] DBG -- BUS_FREE
+[570669ms] DBG -- BUS_BUSY
+[570669ms] DBG ---- SELECTION: 7
+[570671ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+[570671ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+[570671ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+[570671ms] DBG ---- DATA_IN
+[570672ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 62481
+[570672ms] DBG ---- STATUS: 0 GOOD
+[570679ms] DBG ---- MESSAGE_IN
+[570679ms] DBG ------ IN: 0x00 
+[570679ms] DBG -- BUS_FREE
+[570679ms] DBG -- BUS_BUSY
+[570679ms] DBG ---- SELECTION: 7
+[570680ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+[570680ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+[570680ms] DBG ---- STATUS: 0 GOOD
+[570685ms] DBG ---- MESSAGE_IN
+[570685ms] DBG ------ IN: 0x00 
+[570685ms] DBG -- BUS_FREE
+[570685ms] DBG -- BUS_BUSY
+[570685ms] DBG ---- SELECTION: 7
+[570687ms] DBG ---- COMMAND: 0x28 (Read10)
+[570687ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+[570687ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[570687ms] DBG ------ Read 1x512 starting at 2
+[570687ms] DBG ---- DATA_IN
+[570693ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 38713
+[570693ms] DBG ---- STATUS: 0 GOOD
+[570699ms] DBG ---- MESSAGE_IN
+[570700ms] DBG ------ IN: 0x00 
+[570700ms] DBG -- BUS_FREE
+[570700ms] DBG -- BUS_BUSY
+[570700ms] DBG ---- SELECTION: 7
+[570701ms] DBG ---- COMMAND: 0x28 (Read10)
+[570701ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+[570701ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+[570701ms] DBG ------ Read 2x512 starting at 3
+[570702ms] DBG ---- DATA_IN
+[570702ms] DBG ------ Found 2 sectors in prefetch cache
+[570712ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 17537
+[570712ms] DBG ---- STATUS: 0 GOOD
+[570719ms] DBG ---- MESSAGE_IN
+[570719ms] DBG ------ IN: 0x00 
+[570719ms] DBG -- BUS_FREE
+[570720ms] DBG -- BUS_BUSY
+[570720ms] DBG -- BUS_FREE
+[570851ms] DBG -- BUS_BUSY
+[570851ms] DBG -- BUS_FREE
+[570982ms] DBG -- BUS_BUSY
+[570982ms] DBG ---- SELECTION: 4
+[570983ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[570983ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[570983ms] DBG ---- DATA_IN
+[570984ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[570984ms] DBG ---- STATUS: 0 GOOD
+[570995ms] DBG ---- MESSAGE_IN
+[570995ms] DBG ------ IN: 0x00 
+[570995ms] DBG -- BUS_FREE
+[570995ms] DBG -- BUS_BUSY
+[570995ms] DBG ---- SELECTION: 4
+[570996ms] DBG ---- COMMAND: 0x12 (Inquiry)
+[570996ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+[570996ms] DBG ---- DATA_IN
+[570997ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+[570997ms] DBG ---- STATUS: 0 GOOD
+[571004ms] DBG ---- MESSAGE_IN
+[571004ms] DBG ------ IN: 0x00 
+[571004ms] DBG -- BUS_FREE
+[571004ms] DBG -- BUS_BUSY
+[571004ms] DBG ---- SELECTION: 4
+[571006ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[571006ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[571006ms] DBG ---- DATA_IN
+[571006ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[571006ms] DBG ---- STATUS: 0 GOOD
+[571013ms] DBG ---- MESSAGE_IN
+[571013ms] DBG ------ IN: 0x00 
+[571013ms] DBG -- BUS_FREE
+[571013ms] DBG -- BUS_BUSY
+[571013ms] DBG ---- SELECTION: 4
+[571015ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+[571015ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+[571015ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+[571015ms] DBG ---- DATA_IN
+[571015ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 54282
+[571015ms] DBG ---- STATUS: 0 GOOD
+[571022ms] DBG ---- MESSAGE_IN
+[571022ms] DBG ------ IN: 0x00 
+[571022ms] DBG -- BUS_FREE
+[571022ms] DBG -- BUS_BUSY
+[571022ms] DBG ---- SELECTION: 4
+[571024ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+[571024ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+[571024ms] DBG ---- STATUS: 0 GOOD
+[571028ms] DBG ---- MESSAGE_IN
+[571028ms] DBG ------ IN: 0x00 
+[571028ms] DBG -- BUS_FREE
+[571028ms] DBG -- BUS_BUSY
+[571028ms] DBG ---- SELECTION: 4
+[571030ms] DBG ---- COMMAND: 0x28 (Read10)
+[571030ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+[571030ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[571030ms] DBG ------ Read 1x512 starting at 2
+[571030ms] DBG ---- DATA_IN
+[571035ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 43730
+[571035ms] DBG ---- STATUS: 0 GOOD
+[571042ms] DBG ---- MESSAGE_IN
+[571042ms] DBG ------ IN: 0x00 
+[571042ms] DBG -- BUS_FREE
+[571042ms] DBG -- BUS_BUSY
+[571043ms] DBG ---- SELECTION: 4
+[571044ms] DBG ---- COMMAND: 0x28 (Read10)
+[571044ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+[571044ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+[571044ms] DBG ------ Read 2x512 starting at 3
+[571044ms] DBG ---- DATA_IN
+[571045ms] DBG ------ Found 2 sectors in prefetch cache
+[571055ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 51474
+[571055ms] DBG ---- STATUS: 0 GOOD
+[571061ms] DBG ---- MESSAGE_IN
+[571062ms] DBG ------ IN: 0x00 
+[571062ms] DBG -- BUS_FREE
+[571062ms] DBG -- BUS_BUSY
+[571062ms] DBG ---- SELECTION: 2
+[571063ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[571063ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[571063ms] DBG ---- DATA_IN
+[571064ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[571064ms] DBG ---- STATUS: 0 GOOD
+[571071ms] DBG ---- MESSAGE_IN
+[571071ms] DBG ------ IN: 0x00 
+[571071ms] DBG -- BUS_FREE
+[571071ms] DBG -- BUS_BUSY
+[571071ms] DBG ---- SELECTION: 2
+[571073ms] DBG ---- COMMAND: 0x12 (Inquiry)
+[571073ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+[571073ms] DBG ---- DATA_IN
+[571074ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+[571074ms] DBG ---- STATUS: 0 GOOD
+[571081ms] DBG ---- MESSAGE_IN
+[571081ms] DBG ------ IN: 0x00 
+[571081ms] DBG -- BUS_FREE
+[571081ms] DBG -- BUS_BUSY
+[571081ms] DBG ---- SELECTION: 2
+[571082ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[571082ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[571082ms] DBG ---- DATA_IN
+[571083ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[571083ms] DBG ---- STATUS: 0 GOOD
+[571087ms] DBG ---- MESSAGE_IN
+[571088ms] DBG ------ IN: 0x00 
+[571088ms] DBG -- BUS_FREE
+[571088ms] DBG -- BUS_BUSY
+[571088ms] DBG ---- SELECTION: 2
+[571089ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+[571089ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+[571089ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+[571089ms] DBG ---- DATA_IN
+[571090ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 62481
+[571090ms] DBG ---- STATUS: 0 GOOD
+[571100ms] DBG ---- MESSAGE_IN
+[571101ms] DBG ------ IN: 0x00 
+[571101ms] DBG -- BUS_FREE
+[571101ms] DBG -- BUS_BUSY
+[571101ms] DBG ---- SELECTION: 2
+[571102ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+[571102ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+[571102ms] DBG ---- STATUS: 0 GOOD
+[571108ms] DBG ---- MESSAGE_IN
+[571109ms] DBG ------ IN: 0x00 
+[571109ms] DBG -- BUS_FREE
+[571109ms] DBG -- BUS_BUSY
+[571109ms] DBG ---- SELECTION: 2
+[571110ms] DBG ---- COMMAND: 0x28 (Read10)
+[571110ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+[571110ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[571110ms] DBG ------ Read 1x512 starting at 2
+[571111ms] DBG ---- DATA_IN
+[571116ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 43778
+[571116ms] DBG ---- STATUS: 0 GOOD
+[571122ms] DBG ---- MESSAGE_IN
+[571123ms] DBG ------ IN: 0x00 
+[571123ms] DBG -- BUS_FREE
+[571123ms] DBG -- BUS_BUSY
+[571123ms] DBG ---- SELECTION: 2
+[571124ms] DBG ---- COMMAND: 0x28 (Read10)
+[571124ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+[571124ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+[571124ms] DBG ------ Read 2x512 starting at 3
+[571125ms] DBG ---- DATA_IN
+[571125ms] DBG ------ Found 2 sectors in prefetch cache
+[571135ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 17203
+[571135ms] DBG ---- STATUS: 0 GOOD
+[571142ms] DBG ---- MESSAGE_IN
+[571142ms] DBG ------ IN: 0x00 
+[571142ms] DBG -- BUS_FREE
+[571142ms] DBG -- BUS_BUSY
+[571142ms] DBG ---- SELECTION: 1
+[571144ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[571144ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[571144ms] DBG ---- DATA_IN
+[571144ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[571144ms] DBG ---- STATUS: 0 GOOD
+[571151ms] DBG ---- MESSAGE_IN
+[571151ms] DBG ------ IN: 0x00 
+[571151ms] DBG -- BUS_FREE
+[571151ms] DBG -- BUS_BUSY
+[571151ms] DBG ---- SELECTION: 1
+[571153ms] DBG ---- COMMAND: 0x12 (Inquiry)
+[571153ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+[571153ms] DBG ---- DATA_IN
+[571154ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 7388
+[571154ms] DBG ---- STATUS: 0 GOOD
+[571160ms] DBG ---- MESSAGE_IN
+[571160ms] DBG ------ IN: 0x00 
+[571160ms] DBG -- BUS_FREE
+[571160ms] DBG -- BUS_BUSY
+[571161ms] DBG ---- SELECTION: 1
+[571162ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[571162ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[571162ms] DBG ---- DATA_IN
+[571163ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[571163ms] DBG ---- STATUS: 0 GOOD
+[571169ms] DBG ---- MESSAGE_IN
+[571169ms] DBG ------ IN: 0x00 
+[571169ms] DBG -- BUS_FREE
+[571170ms] DBG -- BUS_BUSY
+[571170ms] DBG ---- SELECTION: 1
+[571171ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+[571171ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+[571171ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+[571171ms] DBG ---- DATA_IN
+[571172ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 61464
+[571172ms] DBG ---- STATUS: 0 GOOD
+[571178ms] DBG ---- MESSAGE_IN
+[571178ms] DBG ------ IN: 0x00 
+[571178ms] DBG -- BUS_FREE
+[571178ms] DBG -- BUS_BUSY
+[571178ms] DBG ---- SELECTION: 1
+[571179ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+[571180ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+[571180ms] DBG ---- STATUS: 0 GOOD
+[571186ms] DBG ---- MESSAGE_IN
+[571187ms] DBG ------ IN: 0x00 
+[571187ms] DBG -- BUS_FREE
+[571187ms] DBG -- BUS_BUSY
+[571187ms] DBG ---- SELECTION: 1
+[571188ms] DBG ---- COMMAND: 0x28 (Read10)
+[571188ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+[571188ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[571188ms] DBG ------ Read 1x512 starting at 2
+[571189ms] DBG ---- DATA_IN
+[571194ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 5352
+[571194ms] DBG ---- STATUS: 0 GOOD
+[571198ms] DBG ---- MESSAGE_IN
+[571199ms] DBG ------ IN: 0x00 
+[571199ms] DBG -- BUS_FREE
+[571199ms] DBG -- BUS_BUSY
+[571199ms] DBG ---- SELECTION: 0
+[571200ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[571200ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[571200ms] DBG ---- DATA_IN
+[571201ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[571201ms] DBG ---- STATUS: 0 GOOD
+[571211ms] DBG ---- MESSAGE_IN
+[571211ms] DBG ------ IN: 0x00 
+[571211ms] DBG -- BUS_FREE
+[571212ms] DBG -- BUS_BUSY
+[571212ms] DBG ---- SELECTION: 0
+[571213ms] DBG ---- COMMAND: 0x12 (Inquiry)
+[571213ms] DBG ------ OUT: 0x12 0x00 0x00 0x00 0x24 0x00 
+[571213ms] DBG ---- DATA_IN
+[571214ms] DBG ---- Total IN: 36 OUT: 0 CHECKSUM: 49564
+[571214ms] DBG ---- STATUS: 0 GOOD
+[571220ms] DBG ---- MESSAGE_IN
+[571220ms] DBG ------ IN: 0x00 
+[571221ms] DBG -- BUS_FREE
+[571221ms] DBG -- BUS_BUSY
+[571221ms] DBG ---- SELECTION: 0
+[571222ms] DBG ---- COMMAND: 0x03 (RequestSense)
+[571222ms] DBG ------ OUT: 0x03 0x00 0x00 0x00 0x0E 0x00 
+[571222ms] DBG ---- DATA_IN
+[571223ms] DBG ---- Total IN: 14 OUT: 0 CHECKSUM: 11136
+[571223ms] DBG ---- STATUS: 0 GOOD
+[571229ms] DBG ---- MESSAGE_IN
+[571229ms] DBG ------ IN: 0x00 
+[571229ms] DBG -- BUS_FREE
+[571230ms] DBG -- BUS_BUSY
+[571230ms] DBG ---- SELECTION: 0
+[571231ms] DBG ---- COMMAND: 0x25 (ReadCapacity)
+[571231ms] DBG ------ OUT: 0x25 0x00 0x00 0x00 0x00 0x00 
+[571231ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 
+[571231ms] DBG ---- DATA_IN
+[571232ms] DBG ---- Total IN: 8 OUT: 0 CHECKSUM: 62481
+[571232ms] DBG ---- STATUS: 0 GOOD
+[571238ms] DBG ---- MESSAGE_IN
+[571238ms] DBG ------ IN: 0x00 
+[571238ms] DBG -- BUS_FREE
+[571239ms] DBG -- BUS_BUSY
+[571239ms] DBG ---- SELECTION: 0
+[571240ms] DBG ---- COMMAND: 0x00 (TestUnitReady)
+[571240ms] DBG ------ OUT: 0x00 0x00 0x00 0x00 0x00 0x00 
+[571240ms] DBG ---- STATUS: 0 GOOD
+[571244ms] DBG ---- MESSAGE_IN
+[571244ms] DBG ------ IN: 0x00 
+[571244ms] DBG -- BUS_FREE
+[571245ms] DBG -- BUS_BUSY
+[571245ms] DBG ---- SELECTION: 0
+[571246ms] DBG ---- COMMAND: 0x28 (Read10)
+[571246ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+[571246ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[571246ms] DBG ------ Read 1x512 starting at 2
+[571246ms] DBG ---- DATA_IN
+[571252ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 38713
+[571252ms] DBG ---- STATUS: 0 GOOD
+[571258ms] DBG ---- MESSAGE_IN
+[571258ms] DBG ------ IN: 0x00 
+[571258ms] DBG -- BUS_FREE
+[571259ms] DBG -- BUS_BUSY
+[571259ms] DBG ---- SELECTION: 0
+[571260ms] DBG ---- COMMAND: 0x28 (Read10)
+[571260ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+[571260ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+[571260ms] DBG ------ Read 2x512 starting at 3
+[571260ms] DBG ---- DATA_IN
+[571261ms] DBG ------ Found 2 sectors in prefetch cache
+[571271ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 29252
+[571271ms] DBG ---- STATUS: 0 GOOD
+[571277ms] DBG ---- MESSAGE_IN
+[571278ms] DBG ------ IN: 0x00 
+[571278ms] DBG -- BUS_FREE
+[576439ms] DBG -- BUS_BUSY
+[576439ms] DBG ---- SELECTION: 7
+[576440ms] DBG ---- COMMAND: 0x28 (Read10)
+[576440ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x01 
+[576440ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[576440ms] DBG ------ Read 1x512 starting at 1
+[576441ms] DBG ---- DATA_IN
+[576446ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 13254
+[576446ms] DBG ---- STATUS: 0 GOOD
+[576453ms] DBG ---- MESSAGE_IN
+[576453ms] DBG ------ IN: 0x00 
+[576453ms] DBG -- BUS_FREE
+[576453ms] DBG -- BUS_BUSY
+[576454ms] DBG ---- SELECTION: 7
+[576455ms] DBG ---- COMMAND: 0x28 (Read10)
+[576455ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x02 
+[576455ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[576455ms] DBG ------ Read 1x512 starting at 2
+[576455ms] DBG ---- DATA_IN
+[576455ms] DBG ------ Found 1 sectors in prefetch cache
+[576461ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 38713
+[576461ms] DBG ---- STATUS: 0 GOOD
+[576467ms] DBG ---- MESSAGE_IN
+[576468ms] DBG ------ IN: 0x00 
+[576468ms] DBG -- BUS_FREE
+[576468ms] DBG -- BUS_BUSY
+[576468ms] DBG ---- SELECTION: 7
+[576469ms] DBG ---- COMMAND: 0x28 (Read10)
+[576469ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x03 
+[576469ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+[576469ms] DBG ------ Read 2x512 starting at 3
+[576470ms] DBG ---- DATA_IN
+[576470ms] DBG ------ Found 2 sectors in prefetch cache
+[576480ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 17537
+[576480ms] DBG ---- STATUS: 0 GOOD
+[576490ms] DBG ---- MESSAGE_IN
+[576491ms] DBG ------ IN: 0x00 
+[576491ms] DBG -- BUS_FREE
+[577573ms] DBG -- BUS_BUSY
+[577573ms] DBG ---- SELECTION: 7
+[577574ms] DBG ---- COMMAND: 0x28 (Read10)
+[577574ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x13 
+[577574ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[577574ms] DBG ------ Read 1x512 starting at 19
+[577575ms] DBG ---- DATA_IN
+[577580ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 23542
+[577580ms] DBG ---- STATUS: 0 GOOD
+[577586ms] DBG ---- MESSAGE_IN
+[577587ms] DBG ------ IN: 0x00 
+[577587ms] DBG -- BUS_FREE
+[577587ms] DBG -- BUS_BUSY
+[577587ms] DBG ---- SELECTION: 7
+[577588ms] DBG ---- COMMAND: 0x28 (Read10)
+[577588ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x09 0x9F 
+[577588ms] DBG ------ OUT: 0x00 0x00 0x02 0x00 
+[577588ms] DBG ------ Read 2x512 starting at 2463
+[577589ms] DBG ---- DATA_IN
+[577599ms] DBG ---- Total IN: 1024 OUT: 0 CHECKSUM: 62456
+[577599ms] DBG ---- STATUS: 0 GOOD
+[577606ms] DBG ---- MESSAGE_IN
+[577606ms] DBG ------ IN: 0x00 
+[577606ms] DBG -- BUS_FREE
+[577610ms] DBG -- BUS_BUSY
+[577611ms] DBG ---- SELECTION: 7
+[577612ms] DBG ---- COMMAND: 0x28 (Read10)
+[577612ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x09 0xA1 
+[577612ms] DBG ------ OUT: 0x00 0x00 0x39 0x00 
+[577612ms] DBG ------ Read 57x512 starting at 2465
+[577612ms] DBG ---- DATA_IN
+[577613ms] DBG ------ Found 16 sectors in prefetch cache
+[577905ms] DBG ---- Total IN: 29184 OUT: 0 CHECKSUM: 50825
+[577905ms] DBG ---- STATUS: 0 GOOD
+[577912ms] DBG ---- MESSAGE_IN
+[577912ms] DBG ------ IN: 0x00 
+[577912ms] DBG -- BUS_FREE
+[577914ms] DBG -- BUS_BUSY
+[577915ms] DBG ---- SELECTION: 7
+[577916ms] DBG ---- COMMAND: 0x28 (Read10)
+[577916ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x14 
+[577916ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[577916ms] DBG ------ Read 1x512 starting at 20
+[577916ms] DBG ---- DATA_IN
+[577922ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 46817
+[577922ms] DBG ---- STATUS: 0 GOOD
+[577928ms] DBG ---- MESSAGE_IN
+[577928ms] DBG ------ IN: 0x00 
+[577928ms] DBG -- BUS_FREE
+[577931ms] DBG -- BUS_BUSY
+[577931ms] DBG ---- SELECTION: 7
+[577933ms] DBG ---- COMMAND: 0x28 (Read10)
+[577933ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x09 0xDA 
+[577933ms] DBG ------ OUT: 0x00 0x00 0x40 0x00 
+[577933ms] DBG ------ Read 64x512 starting at 2522
+[577933ms] DBG ---- DATA_IN
+[578261ms] DBG ---- Total IN: 32768 OUT: 0 CHECKSUM: 11241
+[578261ms] DBG ---- STATUS: 0 GOOD
+[578267ms] DBG ---- MESSAGE_IN
+[578267ms] DBG ------ IN: 0x00 
+[578267ms] DBG -- BUS_FREE
+[578278ms] DBG -- BUS_BUSY
+[578278ms] DBG ---- SELECTION: 7
+[578279ms] DBG ---- COMMAND: 0x28 (Read10)
+[578279ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x15 
+[578279ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[578279ms] DBG ------ Read 1x512 starting at 21
+[578280ms] DBG ---- DATA_IN
+[578285ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 34792
+[578285ms] DBG ---- STATUS: 0 GOOD
+[578292ms] DBG ---- MESSAGE_IN
+[578292ms] DBG ------ IN: 0x00 
+[578292ms] DBG -- BUS_FREE
+[578301ms] DBG -- BUS_BUSY
+[578301ms] DBG ---- SELECTION: 7
+[578303ms] DBG ---- COMMAND: 0x28 (Read10)
+[578303ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x0A 0x1A 
+[578303ms] DBG ------ OUT: 0x00 0x01 0x02 0x00 
+[578303ms] DBG ------ Read 258x512 starting at 2586
+[578303ms] DBG ---- DATA_IN
+[579622ms] DBG Wi-Fi keepalive frame send attempt, status=1 ret=0
+[579624ms] DBG ---- Total IN: 132096 OUT: 0 CHECKSUM: 38096
+[579624ms] DBG ---- STATUS: 0 GOOD
+[579630ms] DBG ---- MESSAGE_IN
+[579631ms] DBG ------ IN: 0x00 
+[579631ms] DBG -- BUS_FREE
+[579631ms] DBG -- BUS_BUSY
+[579631ms] DBG ---- SELECTION: 7
+[579632ms] DBG ---- COMMAND: 0x28 (Read10)
+[579632ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x0B 0x1C 
+[579632ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[579632ms] DBG ------ Read 1x512 starting at 2844
+[579633ms] DBG ---- DATA_IN
+[579633ms] DBG ------ Found 1 sectors in prefetch cache
+[579638ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 32995
+[579638ms] DBG ---- STATUS: 0 GOOD
+[579645ms] DBG ---- MESSAGE_IN
+[579645ms] DBG ------ IN: 0x00 
+[579645ms] DBG -- BUS_FREE
+[579645ms] DBG -- BUS_BUSY
+[579645ms] DBG ---- SELECTION: 7
+[579647ms] DBG ---- COMMAND: 0x28 (Read10)
+[579647ms] DBG ------ OUT: 0x28 0x00 0x00 0x00 0x00 0x05 
+[579647ms] DBG ------ OUT: 0x00 0x00 0x01 0x00 
+[579647ms] DBG ------ Read 1x512 starting at 5
+[579647ms] DBG ---- DATA_IN
+[579653ms] DBG ---- Total IN: 512 OUT: 0 CHECKSUM: 101
+[579653ms] DBG ---- STATUS: 0 GOOD
+[579659ms] DBG ---- MESSAGE_IN
+[579659ms] DBG ------ IN: 0x00 
+[579659ms] DBG -- BUS_FREE
