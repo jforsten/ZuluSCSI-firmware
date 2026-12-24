@@ -1,16 +1,17 @@
 # Log and firmware update over Wi-Fi: findings and plan
 
-A plan. Written 2026-12-23 at the user's request, for the user to decide
+A plan, since built and tested. Written 2026-12-23 at the user's request, for the user to decide
 on, for the Ensoniq app session (the client side), and for whoever builds
 it. Based on `feature/wifi-handoff` at `32eeee6`.
 
-Status 2026-12-24: the user has answered the open questions (see
-"Answers" at the end). Steps 1 to 5 are written and build; none of it has
-run on a board yet. "Step 1 as built" and "Steps 2 to 5 as built" below
-give the final wording, which differs from Parts 1 to 3 in places. Step 0
-(an install from the card with USB as the way back) waits for the user to
-be at the PC. A fix of the 30 s give-back came with them ("The give-back
-fix" below).
+Status 2026-12-25: Steps 0 to 5 are done, committed up to `28bd403`, and
+tested on the Pico Slim: on the bench, with the Ensoniq app as the client,
+and with the EPS-16 Plus switched on (see "Board test 2026-12-24" and
+"Sampler test 2026-12-25"; the second one ends with what is not tested).
+"Step 1 as built" and "Steps 2 to 5 as built" below give the final wording,
+which differs from Parts 1 to 3 in places. A fix of the 30 s give-back came
+with them ("The give-back fix" below). The user's answers to the open
+questions are at the end.
 
 Why: the Pico Slim now runs on the EPS-16 Plus from SCSI termination power,
 with no USB cable. Only the Wi-Fi handoff (TCP port 4321) reaches it. Today
@@ -697,7 +698,8 @@ Wrong keys:
 
 ### Still to test on the board
 
-Step 0 first (an install from the card with USB as the way back, and how
+As written before the board tests; the results are in the two sections
+after this one. Step 0 first (an install from the card with USB as the way back, and how
 long the bootloader writes). Then, with the Slim on USB: every reason of
 both commands, a good update, an install that the bootloader refuses
 (`.bad`), a firmware that does not confirm (a test build that does not
@@ -728,7 +730,7 @@ Client: a test script on the PC over Wi-Fi.
 | Pending install for another build | `fwupdate=failed`, files removed |
 | Way back | after the install and two serial restarts still `pending`; at the fourth start the bootloader put the previous firmware back: `fwupdate=rolled-back` |
 
-Bugs found and fixed (not yet committed at the time of writing):
+Bugs found and fixed (committed as `28bd403`):
 
 1. The `@HELLO` line was cut after `caps=log,logfile,loglist,debug,`: the
    text buffer of `txt_sendf()` was 160 bytes on this board, the greeting
@@ -745,11 +747,35 @@ Bugs found and fixed (not yet committed at the time of writing):
    with an empty `git`), fixed, and the whole bootloader block then tested
    on the PC with a simulated card through five starts.
 
-Not tested yet: `other-firmware`, `disabled`, `no-key`, `plain-disabled`,
-`scsi-busy` (needs the sampler on), `hold`, the copy errors, the confirmation
-after 2 minutes without a client, a power cut while the bootloader writes,
-and an install with the EPS-16 Plus switched on and idle. The app (PRs 252
-and 254) has not yet run against the board.
+The app (release build of its PR 254) then ran against the board, sampler
+still off, tested by the app session: no key, a wrong key and the right key;
+the live log window, the previous log and the debug switch; an update from
+its Firmware window, done in under 30 s; and ID 5 taken, read and given back
+before and after the update. All passed.
+
+## Sampler test 2026-12-25
+
+EPS-16 Plus switched on, the Slim on its SCSI bus and on USB. Run by the
+app session, with the user's go-ahead for the install; the firmware session
+checked the results against the board's logs afterwards. Two clean builds of
+`28bd403` that differ only in the build time were used. Nothing was written
+to any image.
+
+| Test | Result |
+|---|---|
+| `@fwinstall` during a load (a 2011-block instrument from ID 2, client: the test script) | `@ERR fwinstall reason=scsi-busy`, 0.2 s after the first Read10 was seen in `@log`; the load finished on the sampler with disk error 0 after 3.4 s; the board did not restart |
+| Update from the app's Firmware window, sampler on and idle | the app showed the new firmware running 16 to 18 s after the click; `fwupdate=ok`; per the log confirmed 6.9 s after the start |
+| Loads after the update, sampler not switched off and no device selected again | the first command after the restart was a TestUnitReady to ID 5, answered GOOD, then the song loaded; three more loads from ID 2 and ID 5 with disk error 0; all 45 SCSI statuses in the board's log GOOD, no reset or timeout |
+
+The board does not log a refused `@fwinstall`; only the client sees the
+reason. In the log the refusal shows only as reads that go on and no
+restart.
+
+Not tested: `other-firmware`, `disabled`, `no-key`, `plain-disabled`,
+`hold`, the copy errors, the confirmation after 2 minutes without a client,
+a power cut while the bootloader writes, a failed update or a way back with
+the sampler on, a load started while the board is away, and any sampler
+other than the EPS-16 Plus.
 
 ## Answers (2026-12-24)
 
