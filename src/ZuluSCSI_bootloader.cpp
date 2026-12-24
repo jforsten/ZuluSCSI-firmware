@@ -194,18 +194,40 @@ static bool mountSDCard()
 #define WIFI_FW_PREV_FILE "zulufw_prev.bin"
 #define WIFI_FW_MAX_STARTS 3
 
+// The bootloader's stack is only the 4 kB of SCRATCH_Y, and the card's write
+// path needs much of it: buffers and file objects here are static, and no
+// printf-style formatting is used. (A first version with them on the stack
+// and snprintf() hung the board at the first counted start.)
+static char g_wifi_fw_old[256];
+static char g_wifi_fw_new[320];
+static FsFile g_wifi_fw_file;
+
+static int wifi_fw_append(char *text, int len, int size, const char *s)
+{
+    while (*s && len < size - 1) text[len++] = *s++;
+    text[len] = '\0';
+    return len;
+}
+
 // Write zulufw.txt again with a new state and count, keeping its other lines
 static bool wifi_fw_write_state(const char *old_text, const char *state, int tries)
 {
-    char text[320];
-    int len = snprintf(text, sizeof(text), "state=%s\ntries=%d\n", state, tries);
+    char *text = g_wifi_fw_new;
+    const int size = (int)sizeof(g_wifi_fw_new);
+    char number[4] = { (char)('0' + (tries / 10) % 10), (char)('0' + tries % 10), 0, 0 };
+    int len = 0;
+    len = wifi_fw_append(text, len, size, "state=");
+    len = wifi_fw_append(text, len, size, state);
+    len = wifi_fw_append(text, len, size, "\ntries=");
+    len = wifi_fw_append(text, len, size, (tries < 10) ? number + 1 : number);
+    len = wifi_fw_append(text, len, size, "\n");
     const char *line = old_text;
-    while (*line && len < (int)sizeof(text) - 1)
+    while (*line && len < size - 1)
     {
         const char *end = strchr(line, '\n');
         size_t line_len = end ? (size_t)(end - line + 1) : strlen(line);
         if (strncmp(line, "state=", 6) != 0 && strncmp(line, "tries=", 6) != 0 &&
-            len + line_len < sizeof(text))
+            len + (int)line_len < size)
         {
             memcpy(text + len, line, line_len);
             len += line_len;
@@ -213,20 +235,20 @@ static bool wifi_fw_write_state(const char *old_text, const char *state, int tri
         line += line_len;
     }
 
-    FsFile f = SD.open(WIFI_FW_STATE_FILE, O_WRONLY | O_CREAT | O_TRUNC);
-    if (!f.isOpen()) return false;
-    bool ok = (f.write(text, len) == (size_t)len) && f.sync();
-    f.close();
+    g_wifi_fw_file = SD.open(WIFI_FW_STATE_FILE, O_WRONLY | O_CREAT | O_TRUNC);
+    if (!g_wifi_fw_file.isOpen()) return false;
+    bool ok = (g_wifi_fw_file.write(text, len) == (size_t)len) && g_wifi_fw_file.sync();
+    g_wifi_fw_file.close();
     return ok;
 }
 
 static void wifi_fw_rollback_check(bool installed_now)
 {
-    FsFile f = SD.open(WIFI_FW_STATE_FILE, O_RDONLY);
-    if (!f.isOpen()) return;
-    char text[256];
-    int n = f.read(text, sizeof(text) - 1);
-    f.close();
+    g_wifi_fw_file = SD.open(WIFI_FW_STATE_FILE, O_RDONLY);
+    if (!g_wifi_fw_file.isOpen()) return;
+    char *text = g_wifi_fw_old;
+    int n = g_wifi_fw_file.read(text, sizeof(g_wifi_fw_old) - 1);
+    g_wifi_fw_file.close();
     if (n <= 0) return;
     text[n] = '\0';
 
@@ -255,7 +277,8 @@ static void wifi_fw_rollback_check(bool installed_now)
 
     logmsg("Firmware installed over Wi-Fi did not confirm in ", (int)WIFI_FW_MAX_STARTS,
            " starts, installing the previous firmware from ", WIFI_FW_PREV_FILE);
-    FsFile prev = SD.open(WIFI_FW_PREV_FILE, O_RDONLY);
+    g_wifi_fw_file = SD.open(WIFI_FW_PREV_FILE, O_RDONLY);
+    FsFile &prev = g_wifi_fw_file;
     if (!prev.isOpen())
     {
         logmsg("No ", WIFI_FW_PREV_FILE, " on the card, keeping the new firmware");

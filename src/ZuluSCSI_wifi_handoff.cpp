@@ -480,7 +480,9 @@ static void txt_send(const char *text, size_t len)
 static void txt_sendf(const char *format, ...) __attribute__((format(printf, 1, 2)));
 static void txt_sendf(const char *format, ...)
 {
-    char line[WIFI_HANDOFF_LINE_MAX + 64];
+    // Room for the longest line: "@HELLO" with nonce=, caps=, git=, build=
+    // and fwupdate= is about 230 characters
+    char line[WIFI_HANDOFF_LINE_MAX + 224];
     va_list ap;
     va_start(ap, format);
     int len = vsnprintf(line, sizeof(line), format, ap);
