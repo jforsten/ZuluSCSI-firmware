@@ -41,6 +41,8 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <scsi.h>
+#include <SdFat.h>
+#include "ZuluSCSI.h"
 #include "ZuluSCSI_config.h"
 #include "ZuluSCSI_log.h"
 #include "ZuluSCSI_disk.h"
@@ -63,6 +65,14 @@ extern "C" {
 
 #define WIFI_HANDOFF_DEFAULT_PORT 4321
 #define WIFI_HANDOFF_PROTOCOL_VERSION 1
+
+// Commands added after version 1, listed in "@HELLO caps="
+#define WIFI_HANDOFF_CAPS "log,logfile,loglist,debug"
+
+// Most entries of zuluscsi_log/ that "@loglist" lists
+#define WIFI_HANDOFF_LOGLIST_MAX 40
+
+extern SdFs SD;
 
 // Sectors per SD card read or write of "@read" and "@write": 8 kB
 #define WIFI_HANDOFF_BUF_SECTORS 16
@@ -126,6 +136,8 @@ enum session_state_t : uint8_t
     SESSION_LINE = 0,     // waiting for a command line
     SESSION_READ_DATA,    // sending the data of "@read"
     SESSION_WRITE_DATA,   // receiving the data of "@write"
+    SESSION_LOG_DATA,     // sending the text of "@log", all of it in g_buf
+    SESSION_FILE_DATA,    // sending the data of "@logfile"
 };
 
 static struct
@@ -148,7 +160,17 @@ static struct
     uint32_t crc;
     const char *error;      // first error; the transfer still runs to its end
     uint32_t start_ms;
+
+    // "@log" and "@logfile" in progress
+    uint32_t offset;        // log position or file offset of the first byte
+    uint32_t total;         // bytes promised in the "@DATA" line
+    uint32_t filled;        // "@logfile": bytes read from the file
+    uint32_t log_end;       // "@log": end of the log when the text was copied
 } g_s;
+
+// The file of "@logfile"
+static FsFile g_logf;
+static char g_logf_name[48];
 
 // Text for the client, sent whenever no binary data is in progress
 static char g_txt[WIFI_HANDOFF_TXT_SIZE];
@@ -536,6 +558,7 @@ static void session_forget()
         pbuf_free(g_s.rx);
     }
     memset(&g_s, 0, sizeof(g_s));
+    g_logf.close();
     g_rx_head = 0;
     g_rx_len = 0;
     g_txt_len = 0;
@@ -654,8 +677,9 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err)
     ip4addr_ntoa_r(ip_2_ip4(&pcb->remote_ip), addr, sizeof(addr));
     logmsg("Wi-Fi media handoff: client ", addr, " connected");
 
-    txt_sendf("@HELLO zuluscsi-media-handoff version=%d platform=%s auth=%s",
-              WIFI_HANDOFF_PROTOCOL_VERSION, FIRMWARE_NAME_PREFIX, g_key[0] ? "required" : "none");
+    txt_sendf("@HELLO zuluscsi-media-handoff version=%d platform=%s auth=%s caps=%s git=%s build=%s",
+              WIFI_HANDOFF_PROTOCOL_VERSION, FIRMWARE_NAME_PREFIX, g_key[0] ? "required" : "none",
+              WIFI_HANDOFF_CAPS, g_log_build_git_rev, g_log_build_timestamp);
     return ERR_OK;
 }
 
@@ -701,6 +725,252 @@ static void start_transfer(session_state_t state, uint8_t id, uint32_t lba, uint
     g_s.crc = 0;
     g_s.error = error;
     g_s.start_ms = millis();
+}
+
+// A whole decimal number
+static bool parse_u32(const char *text, uint32_t *value)
+{
+    if (*text < '0' || *text > '9') return false;
+    char *end = nullptr;
+    unsigned long v = strtoul(text, &end, 10);
+    if (*end != '\0') return false;
+    *value = (uint32_t)v;
+    return true;
+}
+
+static void start_stream(session_state_t state, uint32_t offset, uint32_t total)
+{
+    start_transfer(state, 0, 0, 0, nullptr);
+    g_s.offset = offset;
+    g_s.total = total;
+    g_s.filled = 0;
+}
+
+// "@log [from=<pos>]": log text from RAM, at most g_buf's size per reply.
+// The text is copied at once, so the log cannot overwrite it while it goes
+// out. The replies go straight to the client and are not logged.
+static void log_command(char *arg)
+{
+    uint32_t end = log_get_buffer_len();
+    uint32_t oldest = log_get_oldest();
+    uint32_t from = oldest;
+
+    char *save = nullptr;
+    for (char *w = strtok_r(arg, " ", &save); w != nullptr; w = strtok_r(nullptr, " ", &save))
+    {
+        if (strncasecmp(w, "from=", 5) != 0 || !parse_u32(w + 5, &from))
+        {
+            txt_send("@ERR log reason=bad-argument", 28);
+            return;
+        }
+    }
+
+    if (from > end)
+    {
+        // A position from before a power cycle, which starts the log anew
+        txt_sendf("@ERR log reason=past-end end=%u", (unsigned)end);
+        return;
+    }
+
+    uint32_t lost = (from < oldest) ? oldest - from : 0;
+    uint32_t start = from + lost;
+    uint32_t n = log_copy(start, (char *)g_buf, sizeof(g_buf));
+    txt_sendf("@DATA log from=%u bytes=%u lost=%u end=%u",
+              (unsigned)start, (unsigned)n, (unsigned)lost, (unsigned)end);
+    start_stream(SESSION_LOG_DATA, start, n);
+    g_s.buf_len = n;
+    g_s.filled = n;
+    g_s.log_end = end;
+}
+
+// Log files the client may read: never the config file (it holds the Wi-Fi
+// password) or the images
+static bool logfile_allowed(const char *name)
+{
+    if (strcasecmp(name, LOGFILE) == 0 || strcasecmp(name, LOGFILEPREV) == 0 ||
+        strcasecmp(name, CRASHFILE) == 0)
+    {
+        return true;
+    }
+
+    size_t dir_len = strlen(LOGFILEDIR);
+    if (strncasecmp(name, LOGFILEDIR, dir_len) != 0 || name[dir_len] != '/')
+    {
+        return false;
+    }
+    const char *file = name + dir_len + 1;
+    if (file[0] == '\0' || file[0] == '.')
+    {
+        return false;
+    }
+    for (const char *p = file; *p; p++)
+    {
+        if (*p == '/' || *p == '\\' || *p == ':') return false;
+    }
+    size_t len = strlen(file);
+    return len > 4 && strcasecmp(file + len - 4, ".txt") == 0;
+}
+
+// "@logfile name=<file> [offset=<n>] [count=<bytes>]": read a log file from
+// the card, in the same steps as "@read"
+static void logfile_command(char *arg)
+{
+    char name[sizeof(g_logf_name)] = "";
+    uint32_t offset = 0;
+    uint32_t count = 0xFFFFFFFF;
+
+    char *save = nullptr;
+    for (char *w = strtok_r(arg, " ", &save); w != nullptr; w = strtok_r(nullptr, " ", &save))
+    {
+        bool ok;
+        if (strncasecmp(w, "name=", 5) == 0)
+        {
+            ok = strlcpy(name, w + 5, sizeof(name)) < sizeof(name);
+        }
+        else if (strncasecmp(w, "offset=", 7) == 0)
+        {
+            ok = parse_u32(w + 7, &offset);
+        }
+        else if (strncasecmp(w, "count=", 6) == 0)
+        {
+            ok = parse_u32(w + 6, &count);
+        }
+        else
+        {
+            ok = false;
+        }
+
+        if (!ok)
+        {
+            txt_send("@ERR logfile reason=bad-argument", 32);
+            return;
+        }
+    }
+
+    const char *path = (name[0] == '/') ? name + 1 : name;
+    if (path[0] == '\0')
+    {
+        txt_send("@ERR logfile reason=bad-argument", 32);
+        return;
+    }
+    if (!logfile_allowed(path))
+    {
+        txt_sendf("@ERR logfile name=%s reason=not-allowed", path);
+        return;
+    }
+    if (!g_sdcard_present)
+    {
+        txt_sendf("@ERR logfile name=%s reason=no-card", path);
+        return;
+    }
+
+    g_logf = SD.open(path, O_RDONLY);
+    if (!g_logf.isOpen() || g_logf.isDir())
+    {
+        g_logf.close();
+        txt_sendf("@ERR logfile name=%s reason=not-found", path);
+        return;
+    }
+
+    uint64_t size64 = g_logf.size();
+    uint32_t size = (size64 > 0xFFFFFFFFu) ? 0xFFFFFFFFu : (uint32_t)size64;
+    if (offset > size)
+    {
+        g_logf.close();
+        txt_sendf("@ERR logfile name=%s reason=out-of-range size=%u", path, (unsigned)size);
+        return;
+    }
+    if (!g_logf.seekSet(offset))
+    {
+        g_logf.close();
+        txt_sendf("@ERR logfile name=%s reason=sd-read", path);
+        return;
+    }
+
+    uint32_t bytes = size - offset;
+    if (bytes > count) bytes = count;
+    strlcpy(g_logf_name, path, sizeof(g_logf_name));
+    txt_sendf("@DATA logfile name=%s offset=%u bytes=%u size=%u",
+              path, (unsigned)offset, (unsigned)bytes, (unsigned)size);
+    start_stream(SESSION_FILE_DATA, offset, bytes);
+}
+
+// "@loglist": the log files on the card that "@logfile" may read
+static void loglist_command()
+{
+    if (!g_sdcard_present)
+    {
+        txt_send("@ERR loglist reason=no-card", 27);
+        return;
+    }
+
+    int count = 0;
+    static const char *const fixed[] = { LOGFILE, LOGFILEPREV, CRASHFILE };
+    for (const char *name : fixed)
+    {
+        FsFile f = SD.open(name, O_RDONLY);
+        if (f.isOpen() && !f.isDir())
+        {
+            txt_sendf("@LOGFILE name=%s size=%u", name, (unsigned)f.size());
+            count++;
+        }
+        f.close();
+    }
+
+    bool more = false;
+    FsFile dir = SD.open(LOGFILEDIR, O_RDONLY);
+    if (dir.isOpen() && dir.isDir())
+    {
+        int listed = 0;
+        FsFile f;
+        while (f.openNext(&dir, O_RDONLY))
+        {
+            char file[32];
+            char path[sizeof(g_logf_name)];
+            bool is_dir = f.isDir();
+            size_t name_len = f.getName(file, sizeof(file));
+            uint32_t size = (uint32_t)f.size();
+            f.close();
+            if (is_dir || name_len == 0) continue;
+            snprintf(path, sizeof(path), "%s/%s", LOGFILEDIR, file);
+            if (!logfile_allowed(path)) continue;
+
+            if (listed == WIFI_HANDOFF_LOGLIST_MAX)
+            {
+                more = true;
+                break;
+            }
+            txt_sendf("@LOGFILE name=%s size=%u", path, (unsigned)size);
+            listed++;
+            count++;
+        }
+    }
+    dir.close();
+    txt_sendf("@OK loglist count=%d more=%d", count, more ? 1 : 0);
+}
+
+// "@debug [0|1]": debug logging on or off until the next start
+static void debug_command(const char *arg)
+{
+    if (arg[0] != '\0')
+    {
+        if ((arg[0] != '0' && arg[0] != '1') || arg[1] != '\0')
+        {
+            txt_send("@ERR debug reason=bad-argument", 30);
+            return;
+        }
+
+        bool on = (arg[0] == '1');
+        if (on != g_log_debug)
+        {
+            g_log_debug = on;
+            logmsg("Wi-Fi media handoff: debug logging turned ", on ? "on" : "off",
+                   " by the client, until the next start");
+        }
+    }
+
+    txt_sendf("@OK debug value=%d ini=%d", g_log_debug ? 1 : 0,
+              ini_getbool("SCSI", "Debug", 0, CONFIGFILE) ? 1 : 0);
 }
 
 static void execute_line(char *line)
@@ -786,6 +1056,28 @@ static void execute_line(char *line)
     if (!allowed)
     {
         txt_sendf("@ERR %s reason=auth-required", command);
+        return;
+    }
+
+    // The log commands work over Wi-Fi only
+    if (strcasecmp(command, "log") == 0)
+    {
+        log_command(arg);
+        return;
+    }
+    if (strcasecmp(command, "logfile") == 0)
+    {
+        logfile_command(arg);
+        return;
+    }
+    if (strcasecmp(command, "loglist") == 0)
+    {
+        loglist_command();
+        return;
+    }
+    if (strcasecmp(command, "debug") == 0)
+    {
+        debug_command(arg);
         return;
     }
 
@@ -949,6 +1241,99 @@ static bool write_step(uint32_t *budget)
     return progress;
 }
 
+static void finish_stream()
+{
+    if (g_s.state == SESSION_LOG_DATA)
+    {
+        txt_sendf("@OK log next=%u end=%u", (unsigned)(g_s.offset + g_s.total), (unsigned)g_s.log_end);
+    }
+    else
+    {
+        g_logf.close();
+        uint32_t ms = (uint32_t)(millis() - g_s.start_ms);
+        if (g_s.error)
+        {
+            txt_sendf("@ERR logfile name=%s offset=%u bytes=%u reason=%s",
+                      g_logf_name, (unsigned)g_s.offset, (unsigned)g_s.total, g_s.error);
+        }
+        else
+        {
+            txt_sendf("@OK logfile name=%s offset=%u bytes=%u crc32=%08x ms=%u",
+                      g_logf_name, (unsigned)g_s.offset, (unsigned)g_s.total,
+                      (unsigned)g_s.crc, (unsigned)ms);
+        }
+    }
+    g_s.state = SESSION_LINE;
+}
+
+// Send more of "@log" or "@logfile". True if something was done.
+static bool stream_step(uint32_t *budget)
+{
+    // The "@DATA" line goes out before the first byte of data
+    if (g_s.bytes_done == 0 && !txt_flush())
+    {
+        return false;
+    }
+
+    bool progress = false;
+    while (g_s.bytes_done < g_s.total && *budget > 0)
+    {
+        if (g_s.buf_pos == g_s.buf_len)
+        {
+            // Only "@logfile" gets here: "@log" has all of its text in g_buf
+            uint32_t n = g_s.total - g_s.filled;
+            if (n > sizeof(g_buf)) n = sizeof(g_buf);
+            int got = g_logf.read(g_buf, n);
+            if (got < 0) got = 0;
+            if ((uint32_t)got < n)
+            {
+                // The promised bytes are sent anyway, as zeros, so that the
+                // client stays in step; the closing line reports the error.
+                memset(g_buf + got, 0, n - got);
+                if (!g_s.error) g_s.error = "sd-read";
+            }
+            g_s.crc = crc_update(g_s.crc, g_buf, n);
+            g_s.filled += n;
+            g_s.buf_pos = 0;
+            g_s.buf_len = n;
+            progress = true;
+        }
+
+        uint32_t space = tcp_sndbuf(g_s.pcb);
+        if (space == 0 || tcp_sndqueuelen(g_s.pcb) >= TCP_SND_QUEUELEN - 1)
+        {
+            break;
+        }
+        uint32_t n = g_s.buf_len - g_s.buf_pos;
+        if (n > space) n = space;
+        if (n > *budget) n = *budget;
+        bool more = (g_s.bytes_done + n < g_s.total);
+        if (tcp_write(g_s.pcb, g_buf + g_s.buf_pos, (u16_t)n,
+                      TCP_WRITE_FLAG_COPY | (more ? TCP_WRITE_FLAG_MORE : 0)) != ERR_OK)
+        {
+            break;
+        }
+        g_s.buf_pos += n;
+        g_s.bytes_done += n;
+        *budget -= n;
+        progress = true;
+    }
+
+    if (g_s.bytes_done == g_s.total)
+    {
+        finish_stream();
+        progress = true;
+    }
+    return progress;
+}
+
+// Binary data is going out: text waits until it has all gone
+static bool sending_data()
+{
+    return g_s.state == SESSION_READ_DATA || g_s.state == SESSION_LOG_DATA ||
+           g_s.state == SESSION_FILE_DATA;
+}
+
 static void session_poll()
 {
     if (g_s.pcb == nullptr)
@@ -968,6 +1353,10 @@ static void session_poll()
         {
             progress = write_step(&budget);
         }
+        else if (g_s.state == SESSION_LOG_DATA || g_s.state == SESSION_FILE_DATA)
+        {
+            progress = stream_step(&budget);
+        }
         else
         {
             txt_flush();
@@ -985,7 +1374,7 @@ static void session_poll()
         return;
     }
 
-    if (g_s.state != SESSION_READ_DATA)
+    if (!sending_data())
     {
         txt_flush();
     }

@@ -53,6 +53,8 @@
 #endif
 const char *g_log_firmwareversion = ZULU_FW_VERSION " " ZULU_BUILD_TIMESTAMP " git:" ZULU_BUILD_GIT_REV;
 const char *g_log_short_firmwareversion = ZULU_FW_VERSION;
+const char *g_log_build_git_rev = ZULU_BUILD_GIT_REV;
+const char *g_log_build_timestamp = ZULU_BUILD_TIMESTAMP;
 
 bool g_log_debug = false;
 bool g_log_ignore_busy_free = false;
@@ -313,6 +315,28 @@ const char *log_get_buffer(uint32_t *startpos, uint32_t *available)
     *startpos += len;
 
     return result;
+}
+
+uint32_t log_get_oldest()
+{
+    // The byte at g_logpos holds the terminating null, so one byte less than
+    // the buffer is text
+    return (g_logpos > LOGBUFSIZE - 1) ? g_logpos - (LOGBUFSIZE - 1) : 0;
+}
+
+uint32_t log_copy(uint32_t pos, char *dst, uint32_t max)
+{
+    uint32_t oldest = log_get_oldest();
+    if (pos < oldest) pos = oldest;
+    if (pos >= g_logpos) return 0;
+
+    uint32_t n = g_logpos - pos;
+    if (n > max) n = max;
+    for (uint32_t i = 0; i < n; i++)
+    {
+        dst[i] = g_logbuffer[(pos + i) & LOGBUFMASK];
+    }
+    return n;
 }
 
 

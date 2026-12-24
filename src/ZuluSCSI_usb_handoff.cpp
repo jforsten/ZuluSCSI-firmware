@@ -1324,7 +1324,9 @@ static void serial_status()
            " hold_timeout_ms=", (int)g_hold_timeout_ms,
            " hold_ready_check=", g_hold_ready_check ? 1 : 0,
            " platform=", FIRMWARE_NAME_PREFIX,
-           " wifi=", wifiHandoffStatus());
+           " wifi=", wifiHandoffStatus(),
+           " git=", g_log_build_git_rev, " build=", g_log_build_timestamp,
+           " log_end=", (int)log_get_buffer_len());
 }
 
 // Parse the optional SCSI ID argument. Returns the LUN, or nullptr after

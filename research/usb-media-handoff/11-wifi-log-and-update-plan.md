@@ -1,8 +1,14 @@
 # Log and firmware update over Wi-Fi: findings and plan
 
-A plan, not built. Written 2026-12-23 at the user's request, for the user
-to decide on, for the Ensoniq app session (the client side), and for
-whoever builds it. Based on `feature/wifi-handoff` at `32eeee6`.
+A plan. Written 2026-12-23 at the user's request, for the user to decide
+on, for the Ensoniq app session (the client side), and for whoever builds
+it. Based on `feature/wifi-handoff` at `32eeee6`.
+
+Status 2026-12-24: the user has answered the open questions (see
+"Answers" at the end). Step 1, the log commands, is written and builds;
+it has not run on a board yet. "Step 1 as built" below gives the final
+wording, which differs from Part 1 in a few places. Steps 2 to 5 are not
+started.
 
 Why: the Pico Slim now runs on the EPS-16 Plus from SCSI termination power,
 with no USB cable. Only the Wi-Fi handoff (TCP port 4321) reaches it. Today
@@ -348,7 +354,7 @@ Proposed, before the update commands exist:
 | Step | What | Size | Risk | Needs the sampler |
 |---|---|---|---|---|
 | 0 | Install a `.bin` on the Slim from the card, with the USB cable in (copy it in console `s` mode, power off and on). Measure how long the bootloader writes. | an hour, no code | low: USB is the way back | no |
-| 1 | `@log`, `@logfile`, `@debug`, `caps`, `git`, `build` | about 2 days | low | only for the debug-volume test |
+| 1 | `@log`, `@logfile`, `@loglist`, `@debug`, `caps`, `git`, `build`. Written and built 2026-12-24, not run yet | about 2 days | low | only for the debug-volume test |
 | 2 | The key: test it, then the HMAC exchange and the limit on wrong keys | about 1 day | low | no |
 | 3 | `@fwput` with the build mark and all its checks, no install yet | about 2 days | low: nothing is installed | no |
 | 4 | `@fwinstall`, `zulufw.txt`, `fwupdate=` | about 1 day | medium: the first real installs | yes, for the restart under a running sampler |
@@ -410,7 +416,59 @@ With a sampler:
 - The app's firmware bundle will need the build mark in the files, so
   bundles made before Step 3 cannot be sent over Wi-Fi.
 
-## Open questions for the user
+## Step 1 as built
+
+Written 2026-12-24 in `src/ZuluSCSI_wifi_handoff.cpp`, `src/ZuluSCSI_log.cpp`
+and the `@status` line of `src/ZuluSCSI_usb_handoff.cpp`. Builds for
+`ZuluSCSI_Pico_2_DaynaPORT` (RAM 489,040 of 524,288 bytes, 3 kB more than
+`b5acf95`) and `ZuluSCSI_RP2040`, with no new warnings. Not run on a board:
+the Slim is in use, and nothing is flashed until the user is at the PC.
+
+Differences from Part 1:
+
+- `@log` sends at most 8 kB per reply (the existing `g_buf`), not the TCP
+  send buffer. The text is copied into `g_buf` at once and sent from there.
+- `@log` with `from` past the end (a position from before a power cycle,
+  which starts the log anew) gets `@ERR log reason=past-end end=<n>`; the
+  client then asks again without `from`.
+- `@logfile` errors name the file: `@ERR logfile name=<file>
+  reason=<r>`, with `not-allowed`, `no-card`, `not-found`, `sd-read`, or
+  `out-of-range size=<n>` for an offset past the end. Without `count`, the
+  rest of the file is sent. A read error during the transfer is reported
+  as for `@read`: the promised bytes come as zeros, and the closing line is
+  `@ERR logfile name= offset= bytes= reason=sd-read`.
+- New `@loglist`: one `@LOGFILE name=<file> size=<n>` line per file
+  `@logfile` may read, then `@OK loglist count=<n> more=0|1`. At most 40
+  files of `zuluscsi_log/` are listed (`more=1` if there are others); the
+  app cannot otherwise know the numbered names there.
+- `@debug` lasts until the next start. A card change keeps it unless the
+  ini sets `Debug`. A change is logged as a plain line.
+- `caps=log,logfile,loglist,debug` for now; `fw` comes with Step 3.
+- `@OK status` gets `git=`, `build=` and `log_end=` at the end, over the
+  serial port too.
+- A bad argument to any of them gets `@ERR <command> reason=bad-argument`;
+  without the key, `reason=auth-required` as for the other commands.
+
+## Answers (2026-12-24)
+
+Given by the user through the Ensoniq app session. The limit on wrong
+keys (Part 3, item 3) was asked for by the user directly in the firmware
+session.
+
+1. The update needs `WiFiMediaHandoffKey` set plus
+   `WiFiFirmwareUpdate = 1`: yes.
+2. Step 5, the automatic way back, is part of the first version. The first
+   build with `@fwput` has to go on through USB or the card anyway, so one
+   USB visit covers the bootloader change too.
+3. Step 0: yes, but only when the user is at the PC with USB connected.
+4. The sampler on but idle during the restart: fine. The app asks the user
+   first.
+5. The log commands work over Wi-Fi only, not the serial port.
+
+Also asked: as few installs on the Slim as possible, as it normally has no
+USB. Build and test as much as possible on the bench, then install once.
+
+## Open questions (as asked on 2026-12-23)
 
 1. Is it acceptable that the update needs `WiFiMediaHandoffKey` set, plus
    `WiFiFirmwareUpdate = 1`?

@@ -41,6 +41,14 @@ uint32_t log_get_buffer_len();
 // If available is given, number of bytes available is written there.
 const char *log_get_buffer(uint32_t *startpos, uint32_t *available = nullptr);
 
+// Oldest log position still in RAM. Positions count bytes since the log
+// began; log_get_buffer_len() is the end.
+uint32_t log_get_oldest();
+
+// Copy log text from position pos on (not older than log_get_oldest()), at
+// most max bytes. Returns the number of bytes copied.
+uint32_t log_copy(uint32_t pos, char *dst, uint32_t max);
+
 // Whether to enable debug messages
 extern "C" bool g_log_debug;
 extern "C" bool g_log_ignore_busy_free;
@@ -50,6 +58,11 @@ extern "C" bool g_log_to_sd;
 // Firmware version string
 extern const char *g_log_firmwareversion;
 extern const char *g_log_short_firmwareversion;
+
+// Git revision ("1a2b3c4", "-dirty" added for uncommitted changes) and build
+// time of this firmware
+extern const char *g_log_build_git_rev;
+extern const char *g_log_build_timestamp;
 
 // Log string
 void log_raw(const char *str);
