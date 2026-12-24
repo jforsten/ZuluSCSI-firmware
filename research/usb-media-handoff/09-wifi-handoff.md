@@ -98,7 +98,10 @@ The board sends one line as soon as the connection is up:
 
 `auth=required` means `WiFiMediaHandoffKey` is set. Then only `@auth` and
 `@quit` are carried out until the key has been sent, other commands answer
-`@ERR <command> reason=auth-required`, and no events are sent.
+`@ERR <command> reason=auth-required`, and no events are sent. Since
+2026-12-24 `@HELLO` also carries `nonce=`, `caps=`, `git=` and `build=`, the
+key can be answered with an HMAC instead of being sent, and wrong keys are
+limited: see 11-wifi-log-and-update-plan.md, "Steps 2 to 5 as built".
 
 ### Commands
 
@@ -174,8 +177,8 @@ be sent without waiting for each reply; they are carried out in order.
 
 | Event | Meaning |
 |---|---|
-| `@EVENT net-client-lost reason= release_ms=30000` | (Log and serial port; the client is gone.) The client went away while it had media. `reason=` is `closed`, `quit`, `reset`, `aborted` or `error`. |
-| `@EVENT net-release id= reason=client-lost` | 30 s later, no client has come back: the media goes back to the SCSI host. |
+| `@EVENT net-client-lost reason= release_ms=<ms>` | (Log and serial port; the client is gone.) The client went away while it had media. `reason=` is `closed`, `quit`, `reset`, `aborted`, `error`, `replaced` (a new connection took its place), `wrong-keys` or `restart`. `release_ms` is the time left until the media goes back: 30000, or less if a give-back was already counting down. |
+| `@EVENT net-release id= reason=client-lost` | The time is up and no client has sent a command other than the log commands: the media goes back to the SCSI host, also with a client connected. |
 | `@EVENT lines-dropped count=` | Text lines were lost because the client did not read. |
 
 Replies to commands from the serial port are not sent to the network client,
@@ -187,7 +190,12 @@ and the other way round; events go to both.
   asleep) by TCP keepalive: after 10 s of silence it probes every 3 s, and
   gives up after 3 unanswered probes.
 - Media the client had stays away from the SCSI host for another 30 s, so
-  that a client that reconnects can carry on. Then it is given back. A write
+  that a client that reconnects can carry on. Then it is given back. Since
+  2026-12-24 a new connection alone does not stop this: only a command
+  other than `@log`, `@logfile`, `@loglist`, `@debug`, `@auth` and `@quit`
+  does, so a client that only reads the log cannot keep the disk away from
+  the sampler. A client that comes and goes without such a command does not
+  restart the 30 s. A write
   that was cut short is not completed; sectors written before the break are
   on the card.
 - A client that reconnects should send `@status` first and look for

@@ -5,10 +5,12 @@ on, for the Ensoniq app session (the client side), and for whoever builds
 it. Based on `feature/wifi-handoff` at `32eeee6`.
 
 Status 2026-12-24: the user has answered the open questions (see
-"Answers" at the end). Step 1, the log commands, is written and builds;
-it has not run on a board yet. "Step 1 as built" below gives the final
-wording, which differs from Part 1 in a few places. Steps 2 to 5 are not
-started.
+"Answers" at the end). Steps 1 to 5 are written and build; none of it has
+run on a board yet. "Step 1 as built" and "Steps 2 to 5 as built" below
+give the final wording, which differs from Parts 1 to 3 in places. Step 0
+(an install from the card with USB as the way back) waits for the user to
+be at the PC. A fix of the 30 s give-back came with them ("The give-back
+fix" below).
 
 Why: the Pico Slim now runs on the EPS-16 Plus from SCSI termination power,
 with no USB cable. Only the Wi-Fi handoff (TCP port 4321) reaches it. Today
@@ -355,10 +357,10 @@ Proposed, before the update commands exist:
 |---|---|---|---|---|
 | 0 | Install a `.bin` on the Slim from the card, with the USB cable in (copy it in console `s` mode, power off and on). Measure how long the bootloader writes. | an hour, no code | low: USB is the way back | no |
 | 1 | `@log`, `@logfile`, `@loglist`, `@debug`, `caps`, `git`, `build`. Written and built 2026-12-24, not run yet | about 2 days | low | only for the debug-volume test |
-| 2 | The key: test it, then the HMAC exchange and the limit on wrong keys | about 1 day | low | no |
-| 3 | `@fwput` with the build mark and all its checks, no install yet | about 2 days | low: nothing is installed | no |
-| 4 | `@fwinstall`, `zulufw.txt`, `fwupdate=` | about 1 day | medium: the first real installs | yes, for the restart under a running sampler |
-| 5 (optional) | Way back: before an install the main firmware copies itself to `zulufw_prev.bin`; the bootloader installs it again when the new firmware has not confirmed a good start within three starts | about 2 days | medium: the bootloader changes, so this needs one install through USB | yes |
+| 2 | The key: test it, then the HMAC exchange and the limit on wrong keys. Written and built 2026-12-24 | about 1 day | low | no |
+| 3 | `@fwput` with the build mark and all its checks, no install yet. Written and built 2026-12-24 | about 2 days | low: nothing is installed | no |
+| 4 | `@fwinstall`, `zulufw.txt`, `fwupdate=`. Written and built 2026-12-24 | about 1 day | medium: the first real installs | yes, for the restart under a running sampler |
+| 5 (in the first version, user's answer 2) | Written and built 2026-12-24, as described in "Steps 2 to 5 as built". | Way back: before an install the main firmware copies itself to `zulufw_prev.bin`; the bootloader installs it again when the new firmware has not confirmed a good start within three starts | about 2 days | medium: the bootloader changes, so this needs one install through USB | yes |
 
 Steps 1 and 2 are independent of the rest and are useful on their own.
 Step 4 should only be built once Step 0 has shown that the bootloader works
@@ -448,6 +450,259 @@ Differences from Part 1:
   serial port too.
 - A bad argument to any of them gets `@ERR <command> reason=bad-argument`;
   without the key, `reason=auth-required` as for the other commands.
+
+## The give-back fix
+
+Found by the app session on 2026-12-24 from the source: a new connection
+stopped the 30 s give-back of a lost client's media, the give-back never
+ran while any client was connected, and each disconnect started the 30 s
+again. A log view that reconnects could keep the sampler's disk away for
+good. Now (`src/ZuluSCSI_wifi_handoff.cpp`):
+
+- A new connection does not stop the give-back. Any command other than
+  `@log`, `@logfile`, `@loglist`, `@debug`, `@auth` and `@quit` from a
+  client that may use it (key sent, if one is set) stops it, `@status`
+  included, so a disk client that reconnects with `@status` works as
+  before.
+- The give-back runs when the time is up, also with a client connected.
+- A disconnect does not restart a give-back that is already counting down;
+  `net-client-lost` gives the time left in `release_ms`.
+- A connection replaced by a newer one counts as lost (`reason=replaced`),
+  so media it had goes back too unless the new client uses it.
+
+The app's log client sends only those six commands (app PR 252).
+
+## Steps 2 to 5 as built
+
+Written 2026-12-24. The rarely run parts are in a new file,
+`src/ZuluSCSI_wifi_update.cpp`, which the linker script keeps in flash
+(`rp23xx-template.ld`); the commands are in `src/ZuluSCSI_wifi_handoff.cpp`
+and the way back in `src/ZuluSCSI_bootloader.cpp`. Builds for
+`ZuluSCSI_Pico_2_DaynaPORT` (RAM 494,268 of 524,288 bytes, 5 kB more than
+Step 1; bootloader 108,316 of 131,072 bytes) and `ZuluSCSI_RP2040`
+(unchanged). Tested on the PC: the HMAC code against Python's `hmac` (14
+cases, including keys over 64 bytes and the padding edges), and the build
+mark search against the built firmware and three altered copies (another
+board, `wifiupdate=0`, no mark). Not run on a board.
+
+### Settings
+
+```ini
+WiFiMediaHandoffKey = <at least 12 random characters>
+WiFiMediaHandoffKeyPlain = 1   ; default 1; 0 accepts only the HMAC answer
+WiFiFirmwareUpdate = 1         ; default 0; also needs WiFiMediaHandoffKey
+```
+
+### The greeting
+
+```
+@HELLO zuluscsi-media-handoff version=1 platform=ZuluSCSI_Pico_2_DaynaPORT auth=required nonce=3f9c0a1be47d5520c81e6b2a9d04f7e3 caps=log,logfile,loglist,debug,fw git=1a2b3c4 build=2026-12-24T20:49:16 fwupdate=ok
+```
+
+- `nonce=`: 32 hex digits from the chip's random number generator, new for
+  each connection, only when a key is set.
+- `caps=` has `fw` only when `WiFiFirmwareUpdate = 1` and a key is set.
+- `fwupdate=` only after an update over Wi-Fi, until the next start:
+  `pending` (installed, not yet confirmed), `ok`, `failed` (the new
+  firmware is not running) or `rolled-back` (the bootloader put the old
+  firmware back). The same field ends `@OK status`.
+- Without a key: `auth=none`, no `nonce=`, never `fw`.
+
+### The key
+
+- `@auth hmac=<hex>`: the answer is HMAC-SHA256 with the key as the HMAC
+  key and the 32 characters of the `nonce=` value, as ASCII text, as the
+  message; written as 64 hex digits (either case). Worked example: key
+  `correct-horse-battery`, nonce `0123456789abcdef0123456789abcdef`,
+  answer `09e4e2f2e958c4095b5fd86eb0fd527e70d96957ae2ab1dc356cb696717c0549`
+  (Python: `hmac.new(key.encode(), nonce.encode(), hashlib.sha256).hexdigest()`).
+- `@auth <key>` still works unless `WiFiMediaHandoffKeyPlain = 0`; then it
+  gets `@ERR auth reason=plain-disabled`, which does not count as a wrong
+  key.
+- Right key: `@OK auth` at once. Sent again after that, or with no key
+  set: `@OK auth`.
+- Wrong key: the answer comes 1 s later, `@ERR auth reason=bad-key
+  tries-left=<n>`; lines sent meanwhile wait. The count is per board, not
+  per connection, because a new connection replaces the old one: wrong
+  keys in a row from any connection count, and a right key starts the
+  count again. A connection could otherwise reconnect after each guess.
+- The third wrong key in a row: `tries-left=0`, the board closes the
+  connection, and for 10 s every `@auth` gets `@ERR auth reason=locked
+  seconds=<n>` without a check.
+- Each wrong key is logged with the client's address and the count; the
+  key that was sent is not.
+
+### `@fwput bytes=<n> crc32=<hex>`, then the n bytes
+
+```
+@fwput bytes=835380 crc32=7748bad8
+<835380 bytes>
+@OK fwput bytes=835380 crc32=7748bad8 env=ZuluSCSI_Pico_2_DaynaPORT git=1a2b3c4 ms=2240
+```
+
+- As with `@write`, the bytes follow the command at once, and the one
+  answer comes after the last byte, also for a refusal (the bytes are then
+  taken in and dropped). Two exceptions answer at once and close the
+  connection, because the bytes cannot be skipped: `reason=bad-argument`
+  (no usable `bytes=` and `crc32=`) and `reason=bad-size`.
+- `ms` covers receiving, writing and reading the file back.
+- `git` comes from the file's build mark, so the app can show what it is
+  about to install.
+- All reasons, as `@ERR fwput reason=<r>`:
+
+| reason | meaning |
+|---|---|
+| `bad-argument` | `bytes=` or `crc32=` missing or wrong; connection closed |
+| `bad-size` | not more than 128 kB, or more than 1 MB; connection closed |
+| `auth-required` | the key has not been sent |
+| `disabled` | `WiFiFirmwareUpdate` is not 1 |
+| `no-key` | `WiFiFirmwareUpdate = 1` but no `WiFiMediaHandoffKey` |
+| `no-card` | no SD card |
+| `other-firmware name=<file>` | a `ZuluSCSI_Pico_2_DaynaPORT*.bin` or `ZuluSCSI-FW*` file is in the card's root; remove it first |
+| `sd-write` | the card would not take the file (also a full card) |
+| `sd-read` | the file could not be read back |
+| `crc` | the CRC of the bytes, as received or as read back, is not the client's |
+| `bad-image` | the start of the main part is not a firmware vector table |
+| `no-mark` | no build mark: a build from before Step 3, or not a firmware |
+| `wrong-board` | the mark is for another build (`env=`) |
+| `no-wifi-update` | the mark says the build has no Wi-Fi update |
+
+- After any error `zulufw.tmp` is deleted. A checked file stays until it is
+  installed, another `@fwput` comes, or the board restarts.
+
+### `@fwinstall crc32=<hex>`
+
+```
+@fwinstall crc32=7748bad8
+@OK fwinstall restart_ms=2000
+```
+
+- The CRC must be the one of the last good `@fwput`.
+- Before answering, the board copies the running firmware to
+  `zulufw_prev.bin` and reads it back (about 2 to 4 s, to be measured),
+  then writes `zulufw.txt` and renames `zulufw.tmp` to
+  `ZuluSCSI_Pico_2_DaynaPORT_wifi.bin`. Then it answers, closes the
+  connection (`net-client-lost` is not sent: the client has no media), and
+  restarts within `restart_ms` through the clean restart path. The
+  bootloader installs the file, deletes it and starts the new firmware.
+- All reasons, as `@ERR fwinstall reason=<r>`:
+
+| reason | meaning |
+|---|---|
+| `bad-argument` | no usable `crc32=` |
+| `auth-required`, `disabled`, `no-key` | as for `@fwput` |
+| `no-file` | no checked file: no `@fwput` since the start, or the file is gone |
+| `crc` | not the CRC of the checked file |
+| `other-firmware name=<file>` | as for `@fwput` |
+| `hold` | a SCSI command is being held for a give |
+| `media-taken` | USB or the network has an image, or a take or give waits |
+| `scsi-busy` | the SCSI host sent a command less than 2 s ago, also checked again after the copy |
+| `backup-size`, `sd-write`, `sd-read`, `backup-crc` | the copy of the running firmware failed; nothing was installed, and `@fwinstall` can be tried again |
+
+### After the restart
+
+- A good install: the new firmware starts with `fwupdate=pending`. It
+  confirms as soon as a client connects, or after 2 minutes with a Wi-Fi
+  address; then `zulufw.txt` and `zulufw_prev.bin` are deleted and
+  `fwupdate=ok`. Since the app reconnects right away, it normally sees
+  `fwupdate=ok` already in `@HELLO`; the new `git=` and `build=` are there
+  too.
+- The bootloader could not install the file: it renames it to `.bad` and
+  starts the old firmware, which reports `fwupdate=failed`.
+- The new firmware never confirms (it crashes, or its Wi-Fi does not come
+  up): it gets three starts, the install's own and two more, each counted
+  in `zulufw.txt`. At the fourth start the bootloader installs
+  `zulufw_prev.bin` again, and the old firmware reports
+  `fwupdate=rolled-back`. A crashing firmware gets there by itself through
+  the watchdog. One that runs but has no working Wi-Fi does not restart by
+  itself: switching the sampler off and on three times brings the old one
+  back.
+- A power cut while the bootloader writes: the file is still there and
+  the next start writes it again. The same holds for the way back.
+
+### Example exchanges (made from the code, not captured from a board)
+
+Good update, key `correct-horse-battery`:
+
+```
+@HELLO zuluscsi-media-handoff version=1 platform=ZuluSCSI_Pico_2_DaynaPORT auth=required nonce=0123456789abcdef0123456789abcdef caps=log,logfile,loglist,debug,fw git=2f0894f build=2026-12-24T20:49:16
+> @auth hmac=09e4e2f2e958c4095b5fd86eb0fd527e70d96957ae2ab1dc356cb696717c0549
+@OK auth
+> @fwput bytes=835380 crc32=7748bad8
+> <835380 bytes>
+@OK fwput bytes=835380 crc32=7748bad8 env=ZuluSCSI_Pico_2_DaynaPORT git=1a2b3c4 ms=2240
+> @fwinstall crc32=7748bad8
+@OK fwinstall restart_ms=2000
+(the board closes the connection and restarts; after about 30 s:)
+@HELLO zuluscsi-media-handoff version=1 platform=ZuluSCSI_Pico_2_DaynaPORT auth=required nonce=9b1e... caps=log,logfile,loglist,debug,fw git=1a2b3c4 build=2026-12-24T21:05:02 fwupdate=ok
+```
+
+Refused:
+
+```
+> @fwput bytes=835380 crc32=7748bad8
+> <835380 bytes>
+@ERR fwput reason=other-firmware name=ZuluSCSI_Pico_2_DaynaPORT_2026-12-01.bin
+> @fwinstall crc32=7748bad8
+@ERR fwinstall reason=no-file
+```
+
+```
+> @fwinstall crc32=7748bad8
+@ERR fwinstall reason=scsi-busy
+```
+
+The board came back on the old firmware:
+
+```
+@HELLO zuluscsi-media-handoff version=1 platform=ZuluSCSI_Pico_2_DaynaPORT auth=required nonce=... caps=log,logfile,loglist,debug,fw git=2f0894f build=2026-12-24T20:49:16 fwupdate=rolled-back
+```
+
+(`fwupdate=failed` looks the same, with the old `git=`.)
+
+Wrong keys:
+
+```
+> @auth hmac=0000000000000000000000000000000000000000000000000000000000000000
+(1 s)
+@ERR auth reason=bad-key tries-left=2
+> @auth hmac=1111111111111111111111111111111111111111111111111111111111111111
+(1 s)
+@ERR auth reason=bad-key tries-left=1
+> @auth wrong
+(1 s)
+@ERR auth reason=bad-key tries-left=0
+(the board closes the connection; within 10 s on a new one:)
+> @auth hmac=09e4e2f2e958c4095b5fd86eb0fd527e70d96957ae2ab1dc356cb696717c0549
+@ERR auth reason=locked seconds=8
+```
+
+### Differences from Parts 2 and 3
+
+- Wrong keys count per board, not per connection (see above).
+- `WiFiMediaHandoffKeyPlain = 0` answers a plain key with
+  `reason=plain-disabled`.
+- `card-full` is not separate: a full card gives `sd-write`. `no-key`,
+  `no-card`, `hold`, `backup-size`, `backup-crc` and `bad-argument` are
+  new.
+- The mark also carries `build=`, and the start-up check compares both
+  `git` and `build`, so two builds of one commit are told apart.
+- `fwupdate=` has `pending` and `rolled-back` besides `ok` and `failed`.
+- The new firmware confirms on the first connection or after 2 minutes
+  with an address, so a sampler switched off and on three times days
+  later does not roll back a good firmware whose app never reconnected.
+- `@OK fwinstall` says `restart_ms=2000`: the board waits for the answer to
+  reach the client, at most 2 s, then restarts.
+
+### Still to test on the board
+
+Step 0 first (an install from the card with USB as the way back, and how
+long the bootloader writes). Then, with the Slim on USB: every reason of
+both commands, a good update, an install that the bootloader refuses
+(`.bad`), a firmware that does not confirm (a test build that does not
+start Wi-Fi), the way back after three starts, a power cut during the
+bootloader's writing, and the key cases including the lock. Then the
+restart with the EPS-16 Plus switched on and idle.
 
 ## Answers (2026-12-24)
 

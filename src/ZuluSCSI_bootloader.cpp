@@ -26,6 +26,8 @@
 #include "ZuluSCSI_config.h"
 #include "ZuluSCSI_log.h"
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <SdFat.h>
 
 #ifdef PLATFORM_BOOTLOADER_SIZE
@@ -182,6 +184,100 @@ static bool mountSDCard()
   return false;
 }
 
+#ifdef ZULUSCSI_WIFI_HANDOFF
+// The way back after a firmware install over Wi-Fi (ZuluSCSI_wifi_update.h).
+// zulufw.txt says "state=pending" until the new firmware confirms that its
+// Wi-Fi works. It gets WIFI_FW_MAX_STARTS starts, the install's own
+// included; at the next one the firmware copied aside before the install,
+// zulufw_prev.bin, is put back.
+#define WIFI_FW_STATE_FILE "zulufw.txt"
+#define WIFI_FW_PREV_FILE "zulufw_prev.bin"
+#define WIFI_FW_MAX_STARTS 3
+
+// Write zulufw.txt again with a new state and count, keeping its other lines
+static bool wifi_fw_write_state(const char *old_text, const char *state, int tries)
+{
+    char text[320];
+    int len = snprintf(text, sizeof(text), "state=%s\ntries=%d\n", state, tries);
+    const char *line = old_text;
+    while (*line && len < (int)sizeof(text) - 1)
+    {
+        const char *end = strchr(line, '\n');
+        size_t line_len = end ? (size_t)(end - line + 1) : strlen(line);
+        if (strncmp(line, "state=", 6) != 0 && strncmp(line, "tries=", 6) != 0 &&
+            len + line_len < sizeof(text))
+        {
+            memcpy(text + len, line, line_len);
+            len += line_len;
+        }
+        line += line_len;
+    }
+
+    FsFile f = SD.open(WIFI_FW_STATE_FILE, O_WRONLY | O_CREAT | O_TRUNC);
+    if (!f.isOpen()) return false;
+    bool ok = (f.write(text, len) == (size_t)len) && f.sync();
+    f.close();
+    return ok;
+}
+
+static void wifi_fw_rollback_check(bool installed_now)
+{
+    FsFile f = SD.open(WIFI_FW_STATE_FILE, O_RDONLY);
+    if (!f.isOpen()) return;
+    char text[256];
+    int n = f.read(text, sizeof(text) - 1);
+    f.close();
+    if (n <= 0) return;
+    text[n] = '\0';
+
+    if (strncmp(text, "state=pending", 13) != 0)
+    {
+        return;
+    }
+    if (installed_now)
+    {
+        // The new firmware's first start
+        logmsg("Firmware installed over Wi-Fi, it has ", (int)WIFI_FW_MAX_STARTS,
+               " starts to confirm that it works");
+        return;
+    }
+
+    const char *t = strstr(text, "tries=");
+    int tries = t ? atoi(t + 6) : 0;
+    tries++;
+    if (tries < WIFI_FW_MAX_STARTS)
+    {
+        logmsg("Firmware installed over Wi-Fi has not confirmed yet, start ", tries + 1,
+               " of ", (int)WIFI_FW_MAX_STARTS);
+        wifi_fw_write_state(text, "pending", tries);
+        return;
+    }
+
+    logmsg("Firmware installed over Wi-Fi did not confirm in ", (int)WIFI_FW_MAX_STARTS,
+           " starts, installing the previous firmware from ", WIFI_FW_PREV_FILE);
+    FsFile prev = SD.open(WIFI_FW_PREV_FILE, O_RDONLY);
+    if (!prev.isOpen())
+    {
+        logmsg("No ", WIFI_FW_PREV_FILE, " on the card, keeping the new firmware");
+        wifi_fw_write_state(text, "nobackup", tries);
+        return;
+    }
+    if (program_firmware(prev))
+    {
+        prev.close();
+        logmsg("Previous firmware installed again");
+        wifi_fw_write_state(text, "rolledback", tries);
+    }
+    else
+    {
+        // zulufw.txt stays pending: the next start tries again
+        prev.close();
+        logmsg("Installing the previous firmware failed");
+        platform_emergency_log_save();
+    }
+}
+#endif // ZULUSCSI_WIFI_HANDOFF
+
 extern "C"
 int bootloader_main(void)
 {
@@ -194,10 +290,12 @@ int bootloader_main(void)
     {
         FsFile fwfile;
         char name[MAX_FILE_PATH + 1];
+        bool installed = false;
         if (find_firmware_image(fwfile, name))
         {
             if (program_firmware(fwfile))
             {
+                installed = true;
                 logmsg("Firmware update successful!");
                 fwfile.close();
                 if (!SD.remove(name))
@@ -214,6 +312,11 @@ int bootloader_main(void)
             }
             
         }
+#ifdef ZULUSCSI_WIFI_HANDOFF
+        wifi_fw_rollback_check(installed);
+#else
+        (void)installed;
+#endif
     }
     else
     {

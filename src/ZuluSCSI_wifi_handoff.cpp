@@ -47,6 +47,7 @@
 #include "ZuluSCSI_log.h"
 #include "ZuluSCSI_disk.h"
 #include "ZuluSCSI_usb_handoff.h"
+#include "ZuluSCSI_wifi_update.h"
 #include "ZuluSCSI_platform_network.h"
 #include <network.h>
 
@@ -61,18 +62,40 @@ extern "C" {
 #include <lwip/apps/mdns.h>
 #include <netif/ethernet.h>
 #include <cyw43.h>
+#include <pico/rand.h>
 }
 
 #define WIFI_HANDOFF_DEFAULT_PORT 4321
 #define WIFI_HANDOFF_PROTOCOL_VERSION 1
 
-// Commands added after version 1, listed in "@HELLO caps="
+// Commands added after version 1, listed in "@HELLO caps=". "fw" is added
+// only when a firmware update is allowed (WiFiFirmwareUpdate and a key).
 #define WIFI_HANDOFF_CAPS "log,logfile,loglist,debug"
+
+// Wrong keys: the answer comes this much later, and after this many in a
+// row (on any connection) "@auth" is refused for a while without a check
+#define WIFI_HANDOFF_AUTH_DELAY_MS 1000
+#define WIFI_HANDOFF_AUTH_TRIES 3
+#define WIFI_HANDOFF_AUTH_LOCK_MS 10000
+
+// "@fwinstall": the SCSI host must have sent no command for this long
+#define WIFI_HANDOFF_INSTALL_QUIET_MS 2000
+
+// "@fwinstall": the restart waits for the answer to reach the client, at
+// most this long
+#define WIFI_HANDOFF_RESTART_WAIT_MS 2000
+
+// A firmware installed over Wi-Fi counts as working once a client connects,
+// or once it has had an address this long since the start
+#define WIFI_HANDOFF_FW_CONFIRM_MS 120000
 
 // Most entries of zuluscsi_log/ that "@loglist" lists
 #define WIFI_HANDOFF_LOGLIST_MAX 40
 
 extern SdFs SD;
+
+// Set to restart through the clean restart path (ZuluSCSI.cpp)
+extern bool g_rebooting;
 
 // Sectors per SD card read or write of "@read" and "@write": 8 kB
 #define WIFI_HANDOFF_BUF_SECTORS 16
@@ -114,6 +137,20 @@ static bool g_dhcp;
 static bool g_ip_reported;
 static uint16_t g_port = WIFI_HANDOFF_DEFAULT_PORT;
 static char g_key[64];
+static bool g_key_plain = true;     // "@auth <key>" accepted, not only the HMAC answer
+static bool g_fw_update_enabled;    // WiFiFirmwareUpdate
+
+// Wrong keys in a row, on any connection, and the lock after too many
+static uint32_t g_auth_fails;
+static bool g_auth_locked;
+static uint32_t g_auth_lock_ms;
+
+// wifiHandoffPoll() was called from the loop that holds a SCSI command
+static bool g_in_hold;
+
+// "@fwinstall" answered: restart once the answer has gone
+static bool g_restart_pending;
+static uint32_t g_restart_ms;
 static char g_hostname[33] = "zuluscsi";
 static struct tcp_pcb *g_listen_pcb;
 
@@ -138,6 +175,10 @@ enum session_state_t : uint8_t
     SESSION_WRITE_DATA,   // receiving the data of "@write"
     SESSION_LOG_DATA,     // sending the text of "@log", all of it in g_buf
     SESSION_FILE_DATA,    // sending the data of "@logfile"
+    SESSION_AUTH_WAIT,    // a wrong key: the answer waits
+    SESSION_FWPUT_DATA,   // receiving the data of "@fwput"
+    SESSION_FW_VERIFY,    // "@fwput": reading the file back
+    SESSION_FW_BACKUP,    // "@fwinstall": copying the running firmware aside
 };
 
 static struct
@@ -147,6 +188,9 @@ static struct
     bool remote_closed;
     bool close_requested;
     bool authed;
+    const char *close_reason;
+    char nonce[33];         // "@HELLO nonce=": the challenge of the HMAC answer
+    uint32_t auth_reply_ms; // SESSION_AUTH_WAIT: when to answer
     session_state_t state;
 
     // "@read" and "@write" in progress
@@ -166,6 +210,9 @@ static struct
     uint32_t total;         // bytes promised in the "@DATA" line
     uint32_t filled;        // "@logfile": bytes read from the file
     uint32_t log_end;       // "@log": end of the log when the text was copied
+
+    // "@fwput" and "@fwinstall"
+    uint32_t fw_crc;        // the CRC the client gave
 } g_s;
 
 // The file of "@logfile"
@@ -177,7 +224,10 @@ static char g_txt[WIFI_HANDOFF_TXT_SIZE];
 static uint32_t g_txt_len;
 static uint32_t g_txt_dropped;
 
-// The client was lost while it had media
+// The client was lost while it had media: the media goes back to the SCSI
+// host WIFI_HANDOFF_RELEASE_MS after g_lost_ms, unless a client sends a
+// command other than the log commands before that (cancel_release()). A
+// client that only reads the log does not hold the media up.
 static bool g_lost_pending;
 static uint32_t g_lost_ms;
 
@@ -281,6 +331,12 @@ static uint32_t crc_update(uint32_t crc, const uint8_t *data, uint32_t len)
         crc = g_crc_table[(crc ^ *data++) & 0xFF] ^ (crc >> 8);
     }
     return ~crc;
+}
+
+// For ZuluSCSI_wifi_update.cpp
+uint32_t wifiCrc32Update(uint32_t crc, const uint8_t *data, uint32_t len)
+{
+    return crc_update(crc, data, len);
 }
 
 /*****************************************/
@@ -553,6 +609,16 @@ static void rx_consume(uint32_t n)
 
 static void session_forget()
 {
+    // A firmware transfer or install the client did not see through
+    if (g_s.state == SESSION_FWPUT_DATA || g_s.state == SESSION_FW_VERIFY)
+    {
+        wifiFwPutAbort();
+    }
+    else if (g_s.state == SESSION_FW_BACKUP)
+    {
+        wifiFwBackupCancel();
+    }
+
     if (g_s.rx)
     {
         pbuf_free(g_s.rx);
@@ -572,9 +638,16 @@ static void client_lost(const char *reason)
     logmsg("Wi-Fi media handoff: client disconnected (", reason, ")");
     if (usbHandoffNetOwnsAny())
     {
-        logmsg("@EVENT net-client-lost reason=", reason, " release_ms=", (int)WIFI_HANDOFF_RELEASE_MS);
-        g_lost_pending = true;
-        g_lost_ms = millis();
+        // A release already counting down keeps its time: a client that
+        // came and went meanwhile did not use the media
+        if (!g_lost_pending)
+        {
+            g_lost_pending = true;
+            g_lost_ms = millis();
+        }
+        uint32_t elapsed = (uint32_t)(millis() - g_lost_ms);
+        uint32_t left = (elapsed < WIFI_HANDOFF_RELEASE_MS) ? WIFI_HANDOFF_RELEASE_MS - elapsed : 0;
+        logmsg("@EVENT net-client-lost reason=", reason, " release_ms=", (int)left);
     }
 }
 
@@ -658,11 +731,13 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err)
         tcp_abort(old);
         session_forget();
         logmsg("Wi-Fi media handoff: client replaced by a new connection");
+        // Media it had goes back like that of any lost client, unless the
+        // new client uses it
+        client_lost("replaced");
     }
 
     session_forget();
     g_s.pcb = pcb;
-    g_lost_pending = false;
 
     tcp_arg(pcb, nullptr);
     tcp_recv(pcb, on_recv);
@@ -677,9 +752,26 @@ static err_t on_accept(void *arg, struct tcp_pcb *pcb, err_t err)
     ip4addr_ntoa_r(ip_2_ip4(&pcb->remote_ip), addr, sizeof(addr));
     logmsg("Wi-Fi media handoff: client ", addr, " connected");
 
-    txt_sendf("@HELLO zuluscsi-media-handoff version=%d platform=%s auth=%s caps=%s git=%s build=%s",
-              WIFI_HANDOFF_PROTOCOL_VERSION, FIRMWARE_NAME_PREFIX, g_key[0] ? "required" : "none",
-              WIFI_HANDOFF_CAPS, g_log_build_git_rev, g_log_build_timestamp);
+    // A client got through: a firmware installed over Wi-Fi works
+    wifiFwConfirm();
+
+    if (g_key[0])
+    {
+        snprintf(g_s.nonce, sizeof(g_s.nonce), "%08lx%08lx%08lx%08lx",
+                 (unsigned long)get_rand_32(), (unsigned long)get_rand_32(),
+                 (unsigned long)get_rand_32(), (unsigned long)get_rand_32());
+        txt_sendf("@HELLO zuluscsi-media-handoff version=%d platform=%s auth=required nonce=%s"
+                  " caps=%s%s git=%s build=%s%s",
+                  WIFI_HANDOFF_PROTOCOL_VERSION, FIRMWARE_NAME_PREFIX, g_s.nonce,
+                  WIFI_HANDOFF_CAPS, g_fw_update_enabled ? ",fw" : "",
+                  g_log_build_git_rev, g_log_build_timestamp, wifiFwStatusField());
+    }
+    else
+    {
+        txt_sendf("@HELLO zuluscsi-media-handoff version=%d platform=%s auth=none caps=%s git=%s build=%s%s",
+                  WIFI_HANDOFF_PROTOCOL_VERSION, FIRMWARE_NAME_PREFIX,
+                  WIFI_HANDOFF_CAPS, g_log_build_git_rev, g_log_build_timestamp, wifiFwStatusField());
+    }
     return ERR_OK;
 }
 
@@ -973,6 +1065,198 @@ static void debug_command(const char *arg)
               ini_getbool("SCSI", "Debug", 0, CONFIGFILE) ? 1 : 0);
 }
 
+static void client_address(char *addr, size_t size)
+{
+    addr[0] = '\0';
+    if (g_s.pcb)
+    {
+        ip4addr_ntoa_r(ip_2_ip4(&g_s.pcb->remote_ip), addr, size);
+    }
+}
+
+// "@auth <key>" or "@auth hmac=<hex>". The HMAC answer is HMAC-SHA256 of the
+// "@HELLO nonce=" text, with the key, in hex.
+static void auth_command(const char *arg)
+{
+    if (!g_key[0] || g_s.authed)
+    {
+        g_s.authed = true;
+        txt_send("@OK auth", 8);
+        return;
+    }
+
+    if (g_auth_locked)
+    {
+        uint32_t elapsed = (uint32_t)(millis() - g_auth_lock_ms);
+        if (elapsed < WIFI_HANDOFF_AUTH_LOCK_MS)
+        {
+            uint32_t seconds = (WIFI_HANDOFF_AUTH_LOCK_MS - elapsed + 999) / 1000;
+            txt_sendf("@ERR auth reason=locked seconds=%u", (unsigned)seconds);
+            return;
+        }
+        g_auth_locked = false;
+    }
+
+    bool ok;
+    if (strncasecmp(arg, "hmac=", 5) == 0)
+    {
+        char answer[65];
+        size_t n = strlen(arg + 5);
+        if (n >= sizeof(answer)) n = sizeof(answer) - 1;
+        for (size_t i = 0; i < n; i++)
+        {
+            char c = arg[5 + i];
+            answer[i] = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+        }
+        answer[n] = '\0';
+
+        char expected[65];
+        wifiHmacSha256Hex(g_key, g_s.nonce, expected);
+        ok = wifiSecretEquals(answer, expected);
+        memset(expected, 0, sizeof(expected));
+    }
+    else if (!g_key_plain)
+    {
+        txt_send("@ERR auth reason=plain-disabled", 31);
+        return;
+    }
+    else
+    {
+        ok = wifiSecretEquals(arg, g_key);
+    }
+
+    if (ok)
+    {
+        g_auth_fails = 0;
+        g_s.authed = true;
+        txt_send("@OK auth", 8);
+        return;
+    }
+
+    g_auth_fails++;
+    char addr[IP4ADDR_STRLEN_MAX];
+    client_address(addr, sizeof(addr));
+    logmsg("Wi-Fi media handoff: wrong key from ", addr, " (", (int)g_auth_fails, " in a row)");
+    if (g_auth_fails >= WIFI_HANDOFF_AUTH_TRIES)
+    {
+        g_auth_fails = 0;
+        g_auth_locked = true;
+        g_auth_lock_ms = millis();
+        logmsg("Wi-Fi media handoff: ", (int)WIFI_HANDOFF_AUTH_TRIES, " wrong keys, \"@auth\" refused for ",
+               (int)(WIFI_HANDOFF_AUTH_LOCK_MS / 1000), " s");
+    }
+    // Answered by session_poll() a second later; lines that come meanwhile wait
+    g_s.state = SESSION_AUTH_WAIT;
+    g_s.auth_reply_ms = millis() + WIFI_HANDOFF_AUTH_DELAY_MS;
+}
+
+// The wrong key's answer, once its time has come. True if it was sent.
+static bool auth_wait_step()
+{
+    if ((int32_t)(millis() - g_s.auth_reply_ms) < 0)
+    {
+        return false;
+    }
+
+    uint32_t left = g_auth_locked ? 0 : WIFI_HANDOFF_AUTH_TRIES - g_auth_fails;
+    txt_sendf("@ERR auth reason=bad-key tries-left=%u", (unsigned)left);
+    g_s.state = SESSION_LINE;
+    if (left == 0)
+    {
+        g_s.close_requested = true;
+        g_s.close_reason = "wrong-keys";
+    }
+    return true;
+}
+
+// Why a firmware update is not allowed at all, or nullptr
+static const char *fw_update_refusal()
+{
+    if (!g_fw_update_enabled) return "disabled";
+    if (!g_key[0]) return "no-key";
+    return nullptr;
+}
+
+// A hex number, as "crc32=" gives it
+static bool parse_hex32(const char *text, uint32_t *value)
+{
+    if (*text == '\0') return false;
+    char *end = nullptr;
+    unsigned long v = strtoul(text, &end, 16);
+    if (*end != '\0') return false;
+    *value = (uint32_t)v;
+    return true;
+}
+
+// "@fwput bytes=<n> crc32=<hex>", followed by the n bytes of the .bin
+static void fwput_command(char *arg, bool allowed)
+{
+    uint32_t bytes = 0;
+    uint32_t crc = 0;
+    bool have_bytes = false;
+    bool have_crc = false;
+    bool bad = false;
+    char *save = nullptr;
+    for (char *w = strtok_r(arg, " ", &save); w != nullptr && !bad; w = strtok_r(nullptr, " ", &save))
+    {
+        if (strncasecmp(w, "bytes=", 6) == 0 && parse_u32(w + 6, &bytes)) have_bytes = true;
+        else if (strncasecmp(w, "crc32=", 6) == 0 && parse_hex32(w + 6, &crc)) have_crc = true;
+        else bad = true;
+    }
+    if (bad || !have_bytes || !have_crc || bytes == 0)
+    {
+        // The data that follows cannot be told apart from commands
+        txt_send("@ERR fwput reason=bad-argument", 30);
+        g_s.close_requested = true;
+        return;
+    }
+
+    const char *reason = allowed ? fw_update_refusal() : "auth-required";
+    if (!reason)
+    {
+        reason = wifiFwPutBegin(bytes);
+        if (reason && strcmp(reason, "bad-size") == 0)
+        {
+            // Too much to take in and drop
+            txt_send("@ERR fwput reason=bad-size", 26);
+            g_s.close_requested = true;
+            return;
+        }
+    }
+
+    // Like "@write": the data comes anyway; on error it is received and
+    // dropped, and the answer comes at its end
+    start_stream(SESSION_FWPUT_DATA, 0, bytes);
+    g_s.error = reason;
+    g_s.fw_crc = crc;
+}
+
+// "@fwinstall crc32=<hex>": install the file sent with "@fwput" and restart
+static void fwinstall_command(char *arg)
+{
+    uint32_t crc = 0;
+    if (strncasecmp(arg, "crc32=", 6) != 0 || !parse_hex32(arg + 6, &crc))
+    {
+        txt_send("@ERR fwinstall reason=bad-argument", 34);
+        return;
+    }
+
+    const char *reason = fw_update_refusal();
+    if (!reason && g_in_hold) reason = "hold";
+    if (!reason) reason = wifiFwInstallCheck(crc);
+    if (!reason) reason = usbHandoffRestartBlocker(WIFI_HANDOFF_INSTALL_QUIET_MS);
+    if (!reason) reason = wifiFwBackupBegin();
+    if (reason)
+    {
+        txt_sendf("@ERR fwinstall reason=%s", reason);
+        return;
+    }
+
+    logmsg("Wi-Fi firmware update: install asked by the client, copying the running firmware aside");
+    start_stream(SESSION_FW_BACKUP, 0, 0);
+    g_s.fw_crc = crc;
+}
+
 static void execute_line(char *line)
 {
     if (line[0] != '@')
@@ -993,18 +1277,20 @@ static void execute_line(char *line)
 
     bool allowed = !g_key[0] || g_s.authed;
 
+    // Any command but the log commands, from a client that may use it,
+    // keeps the media of a lost client with the network
+    if (allowed && g_lost_pending &&
+        strcasecmp(command, "auth") != 0 && strcasecmp(command, "quit") != 0 &&
+        strcasecmp(command, "log") != 0 && strcasecmp(command, "logfile") != 0 &&
+        strcasecmp(command, "loglist") != 0 && strcasecmp(command, "debug") != 0)
+    {
+        g_lost_pending = false;
+        logmsg("Wi-Fi media handoff: the new client's @", command, " keeps the media with the network");
+    }
+
     if (strcasecmp(command, "auth") == 0)
     {
-        if (!g_key[0] || strcmp(arg, g_key) == 0)
-        {
-            g_s.authed = true;
-            txt_send("@OK auth", 8);
-        }
-        else
-        {
-            logmsg("Wi-Fi media handoff: wrong key from the client");
-            txt_send("@ERR auth reason=bad-key", 24);
-        }
+        auth_command(arg);
         return;
     }
 
@@ -1012,6 +1298,12 @@ static void execute_line(char *line)
     {
         txt_send("@OK quit", 8);
         g_s.close_requested = true;
+        return;
+    }
+
+    if (strcasecmp(command, "fwput") == 0)
+    {
+        fwput_command(arg, allowed);
         return;
     }
 
@@ -1078,6 +1370,11 @@ static void execute_line(char *line)
     if (strcasecmp(command, "debug") == 0)
     {
         debug_command(arg);
+        return;
+    }
+    if (strcasecmp(command, "fwinstall") == 0)
+    {
+        fwinstall_command(arg);
         return;
     }
 
@@ -1241,6 +1538,120 @@ static bool write_step(uint32_t *budget)
     return progress;
 }
 
+// Take in more data of "@fwput". True if something was done.
+static bool fwput_step(uint32_t *budget)
+{
+    bool progress = false;
+    while (g_s.bytes_done < g_s.total && g_rx_len > 0 && *budget > 0)
+    {
+        uint32_t n = g_s.total - g_s.bytes_done;
+        uint32_t room = sizeof(g_buf) - g_s.buf_pos;
+        if (n > room) n = room;
+        if (n > g_rx_len) n = g_rx_len;
+        if (n > *budget) n = *budget;
+
+        rx_copy(g_buf + g_s.buf_pos, n);
+        rx_consume(n);
+        g_s.buf_pos += n;
+        g_s.bytes_done += n;
+        *budget -= n;
+        progress = true;
+
+        if (g_s.buf_pos == sizeof(g_buf) || g_s.bytes_done == g_s.total)
+        {
+            g_s.crc = crc_update(g_s.crc, g_buf, g_s.buf_pos);
+            if (!g_s.error)
+            {
+                wifiFwPutData(g_buf, g_s.buf_pos);
+            }
+            g_s.buf_pos = 0;
+        }
+    }
+
+    if (g_s.bytes_done == g_s.total)
+    {
+        if (!g_s.error)
+        {
+            g_s.error = wifiFwPutEnd(g_s.fw_crc, g_s.crc);
+        }
+        if (g_s.error)
+        {
+            txt_sendf("@ERR fwput reason=%s", g_s.error);
+            g_s.state = SESSION_LINE;
+        }
+        else
+        {
+            g_s.state = SESSION_FW_VERIFY;
+        }
+        progress = true;
+    }
+    return progress;
+}
+
+// "@fwput": read the file back from the card and check it
+static bool fw_verify_step(uint32_t *budget)
+{
+    *budget = (*budget > sizeof(g_buf)) ? *budget - sizeof(g_buf) : 0;
+    if (!wifiFwVerifyStep(g_buf, sizeof(g_buf)))
+    {
+        return true;
+    }
+
+    const char *env = "";
+    const char *git = "";
+    const char *reason = wifiFwPutResult(&env, &git);
+    if (reason)
+    {
+        txt_sendf("@ERR fwput reason=%s", reason);
+    }
+    else
+    {
+        txt_sendf("@OK fwput bytes=%u crc32=%08x env=%s git=%s ms=%u",
+                  (unsigned)g_s.total, (unsigned)g_s.fw_crc, env, git,
+                  (unsigned)(millis() - g_s.start_ms));
+    }
+    g_s.state = SESSION_LINE;
+    return true;
+}
+
+// "@fwinstall": copy the running firmware aside, then hand the new one to
+// the bootloader and restart
+static bool fw_backup_step(uint32_t *budget)
+{
+    *budget = (*budget > sizeof(g_buf)) ? *budget - sizeof(g_buf) : 0;
+    int result = wifiFwBackupStep(g_buf, sizeof(g_buf));
+    if (result == 0)
+    {
+        return true;
+    }
+
+    g_s.state = SESSION_LINE;
+    if (result < 0)
+    {
+        txt_sendf("@ERR fwinstall reason=%s", wifiFwBackupError());
+        return true;
+    }
+
+    // The copy took a moment: the SCSI host may have become busy meanwhile
+    const char *reason = g_in_hold ? "hold" : usbHandoffRestartBlocker(WIFI_HANDOFF_INSTALL_QUIET_MS);
+    if (!reason)
+    {
+        reason = wifiFwInstallFinish();
+    }
+    if (reason)
+    {
+        txt_sendf("@ERR fwinstall reason=%s", reason);
+        return true;
+    }
+
+    txt_sendf("@OK fwinstall restart_ms=%u", (unsigned)WIFI_HANDOFF_RESTART_WAIT_MS);
+    g_restart_pending = true;
+    g_restart_ms = millis();
+    g_s.close_requested = true;
+    g_s.close_reason = "restart";
+    return true;
+}
+
 static void finish_stream()
 {
     if (g_s.state == SESSION_LOG_DATA)
@@ -1357,6 +1768,22 @@ static void session_poll()
         {
             progress = stream_step(&budget);
         }
+        else if (g_s.state == SESSION_AUTH_WAIT)
+        {
+            progress = auth_wait_step();
+        }
+        else if (g_s.state == SESSION_FWPUT_DATA)
+        {
+            progress = fwput_step(&budget);
+        }
+        else if (g_s.state == SESSION_FW_VERIFY)
+        {
+            progress = fw_verify_step(&budget);
+        }
+        else if (g_s.state == SESSION_FW_BACKUP)
+        {
+            progress = fw_backup_step(&budget);
+        }
         else
         {
             txt_flush();
@@ -1383,7 +1810,7 @@ static void session_poll()
     bool idle = (g_s.state == SESSION_LINE && g_txt_len == 0);
     if (g_s.close_requested && idle)
     {
-        session_close("quit");
+        session_close(g_s.close_reason ? g_s.close_reason : "quit");
         return;
     }
 
@@ -1393,7 +1820,8 @@ static void session_poll()
         // carried out first; a line without its end and a write whose data
         // was cut short are dropped.
         bool line_waiting = rx_find_newline() >= 0;
-        bool write_cut = g_s.state == SESSION_WRITE_DATA && g_rx_len == 0 && g_s.rx == nullptr;
+        bool write_cut = (g_s.state == SESSION_WRITE_DATA || g_s.state == SESSION_FWPUT_DATA) &&
+                         g_rx_len == 0 && g_s.rx == nullptr;
         if ((idle && !line_waiting) || write_cut)
         {
             session_close("closed");
@@ -1462,6 +1890,15 @@ void wifiHandoffInit()
     }
     g_port = (uint16_t)port;
     ini_gets("SCSI", "WiFiMediaHandoffKey", "", g_key, sizeof(g_key), CONFIGFILE);
+    g_key_plain = ini_getbool("SCSI", "WiFiMediaHandoffKeyPlain", 1, CONFIGFILE);
+    g_fw_update_enabled = ini_getbool("SCSI", "WiFiFirmwareUpdate", 0, CONFIGFILE);
+    if (g_fw_update_enabled)
+    {
+        logmsg(g_key[0] ? "Wi-Fi media handoff: firmware update over Wi-Fi allowed (WiFiFirmwareUpdate)"
+                        : "Wi-Fi media handoff: WiFiFirmwareUpdate is set, but an update over Wi-Fi"
+                          " also needs WiFiMediaHandoffKey");
+    }
+    wifiFwStartupCheck();
     ini_gets("SCSI", "WiFiMediaHandoffHostname", "zuluscsi", g_hostname, sizeof(g_hostname), CONFIGFILE);
     if (g_hostname[0] == '\0') strlcpy(g_hostname, "zuluscsi", sizeof(g_hostname));
 
@@ -1929,6 +2366,7 @@ void wifiHandoffPoll(bool from_hold)
         return;
     }
 
+    g_in_hold = from_hold;
     if (from_hold)
     {
         // The main loop normally does this
@@ -1961,7 +2399,32 @@ void wifiHandoffPoll(bool from_hold)
         logmsg("@EVENT wifi-down");
     }
 
+    // A firmware installed over Wi-Fi that has kept an address this long
+    // works, even if no client has come yet
+    if (have_ip && millis() >= WIFI_HANDOFF_FW_CONFIRM_MS)
+    {
+        wifiFwConfirm();
+    }
+
     session_poll();
+
+    // "@fwinstall" answered: restart once the answer has gone, through the
+    // clean restart path (images closed, log saved, card flushed)
+    if (g_restart_pending && !from_hold)
+    {
+        uint32_t elapsed = (uint32_t)(millis() - g_restart_ms);
+        if ((g_s.pcb == nullptr && elapsed >= 300) || elapsed >= WIFI_HANDOFF_RESTART_WAIT_MS)
+        {
+            g_restart_pending = false;
+            if (g_s.pcb)
+            {
+                session_close("restart");
+            }
+            logmsg("Wi-Fi firmware update: restarting for the bootloader to install the new firmware");
+            g_rebooting = true;
+        }
+    }
+
     uint32_t step = (uint32_t)(millis() - now);
     if (step > g_stat.step_max) g_stat.step_max = step;
     scan_poll();
@@ -1969,7 +2432,8 @@ void wifiHandoffPoll(bool from_hold)
     rejoin_poll();
     chip_poll();
 
-    if (g_lost_pending && g_s.pcb == nullptr &&
+    // Also with a client connected: one that only reads the log
+    if (g_lost_pending &&
         (uint32_t)(millis() - g_lost_ms) >= WIFI_HANDOFF_RELEASE_MS)
     {
         g_lost_pending = false;

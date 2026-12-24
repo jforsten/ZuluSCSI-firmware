@@ -145,6 +145,12 @@ const char *usbHandoffNetTransfer(int scsi_id, uint32_t lba, uint32_t count, uin
 // True if the network client has any media
 bool usbHandoffNetOwnsAny();
 
+// Why the board should not restart for a firmware install now, or nullptr:
+// "media-taken" (USB or the network has an image, or a take or give is
+// waiting) or "scsi-busy" (a SCSI command runs, or one ended less than
+// quiet_ms ago)
+const char *usbHandoffRestartBlocker(uint32_t quiet_ms);
+
 // Give everything the network client has back to the SCSI host, because the
 // client is gone. Carried out by usbHandoffPoll().
 void usbHandoffNetRelease(const char *reason);

@@ -57,6 +57,10 @@ bool wifiHandoffConfigured();
 // For "@status": "off", "joining", "no-ip" or "<ip>:<port>"
 const char *wifiHandoffStatus();
 
+// For "@status": " fwupdate=<result>" after a firmware update over Wi-Fi,
+// else "" (ZuluSCSI_wifi_update.cpp)
+const char *wifiFwStatusField();
+
 // "@wifiscan": list the Wi-Fi networks in range. Answered a few seconds
 // later with "@WIFI" lines and "@OK wifiscan count=<n>".
 void wifiHandoffScanCommand();
@@ -82,6 +86,7 @@ static inline void wifiHandoffPoll(bool from_hold) { (void)from_hold; }
 static inline bool wifiHandoffRunning() { return false; }
 static inline bool wifiHandoffConfigured() { return false; }
 static inline const char *wifiHandoffStatus() { return "off"; }
+static inline const char *wifiFwStatusField() { return ""; }
 static inline void wifiHandoffScanCommand() {}
 static inline void wifiHandoffStatCommand() {}
 static inline void wifiHandoffIovarCommand(bool set, const char *arg) { (void)set; (void)arg; }

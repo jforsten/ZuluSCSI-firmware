@@ -156,6 +156,8 @@ SECTIONS
 
         /* ZuluSCSI_disk functions that are only used during init */
         *ZuluSCSI_settings.cpp.o(.text .text*)
+        /* Wi-Fi media handoff: the key's HMAC and the firmware update over Wi-Fi */
+        *ZuluSCSI_wifi_update.cpp.o(.text .text*)
         *QuirksCheck.cpp.o(.text .text*)
         *(.text*scsiDiskFilenameValid*)
         *(.text*scsiDiskOpenHDDImage*)

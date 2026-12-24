@@ -1326,7 +1326,7 @@ static void serial_status()
            " platform=", FIRMWARE_NAME_PREFIX,
            " wifi=", wifiHandoffStatus(),
            " git=", g_log_build_git_rev, " build=", g_log_build_timestamp,
-           " log_end=", (int)log_get_buffer_len());
+           " log_end=", (int)log_get_buffer_len(), wifiFwStatusField());
 }
 
 // Parse the optional SCSI ID argument. Returns the LUN, or nullptr after
@@ -1609,6 +1609,28 @@ const char *usbHandoffNetTransfer(int scsi_id, uint32_t lba, uint32_t count, uin
     {
         lun.io_errors++;
         return "io-error";
+    }
+    return nullptr;
+}
+
+const char *usbHandoffRestartBlocker(uint32_t quiet_ms)
+{
+    uint32_t now = millis();
+    for (int i = 0; i < g_handoff_lun_count; i++)
+    {
+        const handoff_lun_t &lun = g_handoff_luns[i];
+        if (lun.usb_owns || lun.net_owns || lun.request != HANDOFF_REQ_NONE)
+        {
+            return "media-taken";
+        }
+    }
+    for (int id = 0; id < S2S_MAX_TARGETS; id++)
+    {
+        if (g_scsi_ids[id].active ||
+            (g_scsi_ids[id].seen && (uint32_t)(now - g_scsi_ids[id].last_ms) < quiet_ms))
+        {
+            return "scsi-busy";
+        }
     }
     return nullptr;
 }
