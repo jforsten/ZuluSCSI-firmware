@@ -19,10 +19,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 **/
 
-// GPIO definitions for BSv2-based hardware of revision 2023_09a and later,
-// with a Raspberry Pi Pico or Pico 2 W on the carrier PCB.
-// Compared to the older revisions in ZuluSCSI_platform_gpio_BS2.h, the REQ and
-// SEL outputs have moved, and GPIO16/17 are an I2C bus with pull-ups.
+// GPIO definitions for BSv2-based hardware without I2C, with a Raspberry Pi
+// Pico or Pico 2 W on the carrier PCB. Checked against the PCB design of the
+// DB25 board, revision 2024.01a.
+// Not for the boards with I2C (such as the 50-pin desktop board from 2023.09a):
+// those have REQ on GPIO19, SEL on GPIO21 and I2C on GPIO16/17.
 #pragma once
 
 #include <hardware/gpio.h>
@@ -53,8 +54,8 @@
 #define SCSI_OUT_MSG  20
 #define SCSI_OUT_RST  22  // No RST output, same pin as IO. Initiator mode is not supported.
 #define SCSI_OUT_BSY  27
-#define SCSI_OUT_REQ  19
-#define SCSI_OUT_SEL  21  // Shared with SCSI_IN_RST, stays an input in target mode
+#define SCSI_OUT_REQ  17
+#define SCSI_OUT_SEL  19
 
 // SCSI input status signals
 #define SCSI_IN_SEL  18
@@ -88,8 +89,7 @@
 #define SD_SPI_CS    15
 
 
-// GPIO16 (SDA) and GPIO17 (SCL) are left alone: no SWO output (DISABLE_SWO)
-// and no I2C device.
+// GPIO16 is not connected on the PCB. SWO output is not used (DISABLE_SWO).
 
 
 // Below are GPIO access definitions that are used from scsiPhy.cpp.

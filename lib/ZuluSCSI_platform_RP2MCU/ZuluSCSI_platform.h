@@ -39,7 +39,7 @@
 // BS2 hardware variant, using Raspberry Pico board on a carrier PCB
 #include "ZuluSCSI_platform_gpio_BS2.h"
 #elif defined(ZULUSCSI_BSV2)
-// BSv2 hardware of revision 2023_09a and later, Raspberry Pi Pico or Pico 2 W
+// BSv2 hardware without I2C, such as the DB25 board, with a Pico or Pico 2 W
 #include "ZuluSCSI_platform_gpio_BSv2.h"
 #elif defined(ZULUSCSI_BLASTER)
 // RP2350B variant, using mcu chip directly
