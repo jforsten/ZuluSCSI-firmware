@@ -681,7 +681,7 @@ static zuluscsi_timings_t  current_timings;
 
 #ifdef ZULUSCSI_MCU_RP23XX
 zuluscsi_timings_t *g_zuluscsi_timings = &predefined_timings[3];
-#elif defined(ZULUSCSI_PICO)
+#elif defined(ZULUSCSI_PICO) || defined(ZULUSCSI_BSV2)
 zuluscsi_timings_t *g_zuluscsi_timings = &predefined_timings[1];
 #else
 zuluscsi_timings_t *g_zuluscsi_timings = &predefined_timings[0];

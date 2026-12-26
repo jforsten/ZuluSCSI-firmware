@@ -150,7 +150,7 @@ extern "C" bool scsiStatusSEL()
         // Releasing happens with bus release.uint16_t w = scsiReadOneByte(parityError);
         g_scsi_ctrl_bsy = 0;
 
-#ifdef ZULUSCSI_BS2
+#if defined(ZULUSCSI_BS2) || defined(ZULUSCSI_BSV2)
         // From BS2 repository commit 8971584485c42, not sure of purpose.
         SCSI_OUT(CD, 0);
         SCSI_OUT(MSG, 0);

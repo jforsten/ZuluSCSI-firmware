@@ -78,6 +78,21 @@
 # define PLATFORM_REVISION "1.0"
 # define PLATFORM_MAX_SCSI_SPEED S2S_CFG_SPEED_SYNC_20
 # define PLATFORM_DEFAULT_SCSI_SPEED_SETTING 20
+#elif defined(ZULUSCSI_BSV2)
+# if defined(ZULUSCSI_MCU_RP23XX) && defined(ZULUSCSI_NETWORK)
+#   define PLATFORM_NAME "ZuluSCSI BSv2 Pico 2W"
+#   define PLATFORM_REVISION "2.3A"
+#   define PLATFORM_DEFAULT_SCSI_SPEED_SETTING 10
+# elif defined(ZULUSCSI_MCU_RP20XX) && !defined(ZULUSCSI_NETWORK)
+#   define PLATFORM_NAME "ZuluSCSI BSv2 Pico"
+#   define PLATFORM_REVISION "2.0"
+#   define PLATFORM_DEFAULT_SCSI_SPEED_SETTING 20
+# else
+#   error "No BSv2 board is defined for this combination"
+# endif
+# define PLATFORM_PID "BSv2"
+# define DISABLE_SWO
+# define PLATFORM_MAX_SCSI_SPEED S2S_CFG_SPEED_SYNC_20
 #else
 # define PLATFORM_NAME "ZuluSCSI RP2040"
 # define PLATFORM_PID "RP2040"

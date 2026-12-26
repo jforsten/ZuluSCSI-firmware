@@ -461,7 +461,7 @@ static int platform_get_led_pin(bool skip_test = false)
         return LED_PIN_ALTERNATE;
     }
 }
-#else
+#elif !defined(PLATFORM_LED_ON_CYW43)
 static int platform_get_led_pin()
 {
     return LED_PIN;
@@ -614,7 +614,11 @@ void platform_init()
     }
 #else
     g_log_debug = false;
+# ifdef ZULUSCSI_BSV2
+    logmsg("SCSI termination is handled by the hardware: always on, or a jumper");
+# else
     logmsg ("SCSI termination is handled by a hardware jumper");
+# endif
 #endif  // HAS_DIP_SWITCHES
 
     /* Note: the below notice and attribution is required to be preserved and displayed by
@@ -651,6 +655,7 @@ void platform_init()
 
 
     // LED pin
+#ifndef PLATFORM_LED_ON_CYW43
 #ifdef ZULUSCSI_BLASTER
     // Detect Lite
     bool is_lite = platform_get_board_variant() == BOARD_VARIANT_LITE;
@@ -669,6 +674,7 @@ void platform_init()
     pwm_config_set_wrap(&led_pwm_config, PLATFORM_LED_PWM_WRAP);
     pwm_set_chan_level(g_led_pwm.slice, g_led_pwm.chan, g_led_pwm.level_off);
     pwm_init(g_led_pwm.slice, &led_pwm_config, true);
+#endif // PLATFORM_LED_ON_CYW43
 
 #ifdef GPIO_I2C_SDA
     // I2C pins
@@ -786,7 +792,7 @@ void platform_late_init()
 #elif defined(ZULUSCSI_BLASTER)
     logmsg("Reclock Blaster based boards to standardized speed");
     platform_reclock(SPEED_GRADE_BASE_155MHZ);
-#elif defined(ZULUSCSI_PICO_2)
+#elif defined(ZULUSCSI_PICO_2) || (defined(ZULUSCSI_BSV2) && defined(ZULUSCSI_MCU_RP23XX))
     logmsg("Reclock Pico 2/2W based boards to standardized speed");
     platform_reclock(SPEED_GRADE_BASE_155MHZ);
 #elif defined(ZULUSCSI_MCU_RP20XX)
@@ -913,6 +919,35 @@ bool platform_is_initiator_mode_enabled()
     return g_scsi_initiator;
 }
 
+#ifdef PLATFORM_LED_ON_CYW43
+// The LED is behind the Wi-Fi chip. Setting it takes a request to the chip
+// that also handles received frames, so it is not possible from inside a SCSI
+// command. Only note the state here, platform_network_poll() sets the LED.
+static volatile bool g_led_lit = false;
+static bool g_led_disabled = false;
+
+bool platform_led_wanted(void)
+{
+    bool lit = g_led_lit || g_led_state;
+    g_led_lit = false;
+    if (g_led_disabled) return false;
+    return lit != g_scsi_settings.getSystem()->invertStatusLed;
+}
+
+void platform_write_led(bool state)
+{
+    if (g_led_blinking) return;
+
+    g_led_state = state;
+    if (state) g_led_lit = true;
+}
+
+void platform_write_led_override(bool state)
+{
+    g_led_state = state;
+    if (state) g_led_lit = true;
+}
+#else
 void platform_write_led(bool state)
 {
     if (g_led_blinking) return;
@@ -924,11 +959,6 @@ void platform_write_led(bool state)
     pwm_set_chan_level(g_led_pwm.slice, g_led_pwm.chan, state ? PLATFORM_LED_PWM_WRAP : g_led_pwm.level_off);
 }
 
-void platform_set_blink_status(bool status)
-{
-    g_led_blinking = status;
-}
-
 void platform_write_led_override(bool state)
 {
     g_led_state = state;
@@ -936,6 +966,12 @@ void platform_write_led_override(bool state)
         state = !state;
     pwm_set_chan_level(g_led_pwm.slice, g_led_pwm.chan, state ? PLATFORM_LED_PWM_WRAP : g_led_pwm.level_off);
 
+}
+#endif // PLATFORM_LED_ON_CYW43
+
+void platform_set_blink_status(bool status)
+{
+    g_led_blinking = status;
 }
 
 void platform_led_breath(bool breath, uint32_t period_ms)
@@ -946,6 +982,9 @@ void platform_led_breath(bool breath, uint32_t period_ms)
 
 void platform_disable_led(void)
 {
+#ifdef PLATFORM_LED_ON_CYW43
+    g_led_disabled = true;
+#else
 #ifdef ZULUSCSI_BLASTER
     bool skip_test = platform_get_board_variant() == BOARD_VARIANT_LITE;
     int led_pin = platform_get_led_pin(skip_test);
@@ -954,6 +993,7 @@ void platform_disable_led(void)
 #endif
     //        pin      function       pup   pdown  out    state fast
     gpio_conf(led_pin, GPIO_FUNC_SIO, false,false, false, false, false);
+#endif // PLATFORM_LED_ON_CYW43
     logmsg("Disabling status LED");
 }
 

@@ -38,6 +38,9 @@
 #elif defined(ZULUSCSI_BS2)
 // BS2 hardware variant, using Raspberry Pico board on a carrier PCB
 #include "ZuluSCSI_platform_gpio_BS2.h"
+#elif defined(ZULUSCSI_BSV2)
+// BSv2 hardware of revision 2023_09a and later, Raspberry Pi Pico or Pico 2 W
+#include "ZuluSCSI_platform_gpio_BSv2.h"
 #elif defined(ZULUSCSI_BLASTER)
 // RP2350B variant, using mcu chip directly
 #include "ZuluSCSI_platform_gpio_Blaster.h"
@@ -134,6 +137,13 @@ void platform_led_breath(bool breath, uint32_t period_ms);
 
 // Disable the status LED
 void platform_disable_led(void);
+
+#ifdef PLATFORM_LED_ON_CYW43
+// State the LED behind the Wi-Fi chip should have now. A LED_ON() since the
+// last call counts even if the LED has been turned off again.
+// platform_network_poll() passes it to the chip.
+bool platform_led_wanted(void);
+#endif
 
 // Specific error code tied to the MCU when the SD card is not detected
 uint8_t platform_no_sd_card_on_init_error_code();

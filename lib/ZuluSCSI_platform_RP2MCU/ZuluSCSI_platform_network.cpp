@@ -274,10 +274,48 @@ bool platform_network_wifi_join(char *ssid, char *password, bool reconnect)
 	return (ret == 0);
 }
 
+#ifdef PLATFORM_LED_ON_CYW43
+// Pass the status LED on to the Wi-Fi chip. Each change is a request to the
+// chip, so they are limited to one per this many milliseconds.
+#define PICO_W_STATUS_LED_PERIOD 100
+
+static void status_led_poll()
+{
+	// Setting the LED while the chip is off would start the chip, which takes
+	// too long to do here. Without Wi-Fi in use the LED stays off.
+	static int8_t led_now = -1;
+	if (cyw43_poll == NULL)
+	{
+		led_now = -1;
+		return;
+	}
+
+	static uint32_t last_change = 0;
+	if (g_blink_connected != BLINK_CONNECTED_OFF)
+	{
+		led_now = -1;
+		return;
+	}
+	if ((uint32_t)(millis() - last_change) < PICO_W_STATUS_LED_PERIOD)
+		return;
+
+	int8_t wanted = platform_led_wanted() ? 1 : 0;
+	if (wanted != led_now)
+	{
+		cyw43_arch_gpio_put(PICO_W_GPIO_LED_PIN, wanted);
+		led_now = wanted;
+		last_change = millis();
+	}
+}
+#endif
+
 void platform_network_poll()
 {
 	if (scsiDev.phase == BUS_FREE)
 	{
+#ifdef PLATFORM_LED_ON_CYW43
+		status_led_poll();
+#endif
 		static uint32_t blink_start = 0;
 		static uint8_t blinks = 0;
 		if (g_blink_connected == BLINK_CONNECTED_ON)
