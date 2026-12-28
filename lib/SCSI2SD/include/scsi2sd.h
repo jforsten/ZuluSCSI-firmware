@@ -123,7 +123,7 @@ typedef struct __attribute__((packed))
 	char vendor[8];
 	char prodId[16];
 	char revision[4];
-	char serial[16];
+	char serial[20];
 
 	uint16_t quirks; // S2S_CFG_QUIRKS
 
@@ -134,7 +134,7 @@ typedef struct __attribute__((packed))
 	uint8_t tapeDensity;
 	uint8_t tapeBufferedMode;
 
-	uint8_t reserved[56]; // Pad out to 128 bytes for main section.
+	uint8_t reserved[52]; // Pad out to 128 bytes for main section.
 } S2S_TargetCfg;
 
 typedef struct __attribute__((packed))
@@ -148,14 +148,14 @@ typedef struct __attribute__((packed))
 	uint8_t scsiSpeed;
 
 	char wifiMACAddress[6];
-	char wifiSSID[32 + 1];
-	char wifiPassword[63 + 1];
+	char wifiSSID[32 + 1]; // 32 characters plus terminator
+	char wifiPassword[64 + 1]; // 63 character passphrase or 64 character hex PSK, plus terminator
 
 	uint8_t busWidth; // Wide bus support, 0: 8-bit, 1: 16-bit, 2: 32-bit
 
 	uint8_t wifiSecurity; // zuluscsi_wifi_security_t, 0: WPA/WPA2 mixed PSK
 
-	uint8_t reserved[14]; // Pad out to 128 bytes
+	uint8_t reserved[13]; // Pad out to 128 bytes
 } S2S_BoardCfg;
 
 typedef enum

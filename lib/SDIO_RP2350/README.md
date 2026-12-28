@@ -1,15 +1,15 @@
 # SDIO_RP2350: High performance SD-card access on RP2350 microcontroller
 
-> **This is a patched copy, used by the USB media handoff prototype.**
-> It is version 1.2.0 of https://github.com/rabbitholecomputing/SDIO_RP2350
-> (tag `1.2.0`, commit `7946074d`) with one addition: the optional hooks
-> `SDIO_SDFAT_ENTER()` and `SDIO_SDFAT_LEAVE()` around every `SdioCard`
-> method that uses the card (`src/sdfat_sdcard_rp2350.cpp`,
-> `include/sdio_rp2350_config_example.h`). Without them defined the library
-> behaves as 1.2.0. The RP2350 build environments in `platformio.ini` use this
-> copy instead of the git dependency. To be offered upstream; when upstream
-> has the hooks, go back to the git dependency and delete this folder. Why:
-> `research/usb-media-handoff/07-rp2350-port.md`.
+> **This is a patched copy.** It is version 1.4.0 of
+> https://github.com/rabbitholecomputing/SDIO_RP2350 (tag `1.4.0`, commit
+> `0a56fb0`) with one addition: the optional hooks `SDIO_SDFAT_ENTER()` and
+> `SDIO_SDFAT_LEAVE()` around everything in `src/sdfat_sdcard_rp2350.cpp` that
+> uses the card. Without them defined the library behaves as 1.4.0.
+>
+> The media handoff (`docs/MediaHandoff.md`) needs them, because USB storage
+> callbacks run in an interrupt and must not start a card access in the middle
+> of another one. Once the library itself has the hooks, `platformio.ini` can
+> go back to the git dependency and this folder can be deleted.
 
 This library implements 4-bit SDIO mode access to SD, MicroSD and eMMC memories.
 It runs on RP2350 microcontroller and takes advantage of the PIO hardware to accelerate access.
@@ -29,6 +29,12 @@ supports the normal 50 MHz high-speed mode.
 
 The `sdfat_sdcard_rp2350.cpp` driver implements automatic communication check and reduces the clock
 rate if needed. Early 2000s MMC cards do not support clock rates over 20 MHz.
+
+The SdFat driver can also buffer writes. When enabled with `rp2350_sdio_sdfat_set_write_buffering()`,
+`writeSectors()` copies the end of the request to a buffer and returns while the card is still being
+written. The write is completed by the DMA interrupt handler. If the card reports an error, the sectors
+are written again before any other access to the card. Call `rp2350_sdio_sdfat_poll()` from the main
+loop so that a failed write is retried promptly.
 
 ## History
 

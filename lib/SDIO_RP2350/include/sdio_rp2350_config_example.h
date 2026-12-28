@@ -26,6 +26,11 @@
 // Set to 0 to disable
 // #define SDIO_SDFAT_PREFETCH_BUFFER 2048
 
+// Write buffer in SdioCard, bytes. Shares memory with the prefetch buffer.
+// Used only while enabled with rp2350_sdio_sdfat_set_write_buffering().
+// Set to 0 to disable
+// #define SDIO_SDFAT_WRITE_BUFFER 8192
+
 // Hooks around every SdioCard method that uses the card, for applications
 // that access the card from more than one context (an interrupt, for example).
 // ENTER returns true if LEAVE is to be called when the method returns; it

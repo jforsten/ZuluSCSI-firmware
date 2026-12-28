@@ -26,7 +26,7 @@
 //
 // Enabled with WiFiMediaHandoff = 1 next to USBMediaHandoff = 1 in the [SCSI]
 // section of the config file, with WiFiSSID and WiFiPassword. The protocol is
-// in research/usb-media-handoff/09-wifi-handoff.md.
+// in docs/MediaHandoff.md.
 
 #pragma once
 

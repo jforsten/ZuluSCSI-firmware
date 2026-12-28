@@ -22,7 +22,7 @@
 // The rarely run parts of the Wi-Fi media handoff, kept in flash rather than
 // RAM (see rp23xx-template.ld): the key's HMAC check and the firmware update
 // over Wi-Fi ("@fwput", "@fwinstall"). The protocol is in
-// research/usb-media-handoff/11-wifi-log-and-update-plan.md.
+// docs/MediaHandoff.md.
 //
 // Files on the card:
 //   zulufw.tmp       a firmware being received or checked; deleted at start

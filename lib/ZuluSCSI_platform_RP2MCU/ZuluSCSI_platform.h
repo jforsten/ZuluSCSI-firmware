@@ -83,6 +83,18 @@ void platform_log(const char *s);
 inline void log_lock() {g_log_lock = true;}
 inline void log_unlock() {g_log_lock = false;} 
 void platform_flush_usb_log();
+
+// Write text directly to the USB serial console, bypassing the log, after
+// sending the log output that is waiting. Text that does not end the line can
+// be overwritten in place by starting the next text with a carriage return.
+// Before more log output, the platform ends such a line.
+void platform_write_console(const char *text);
+
+// Write part of a status line to the USB console without waiting.
+// Writes only after all pending log output has been sent, so that log lines are not
+// split up. Log output written later starts on a new line.
+// Returns the number of bytes written, which can be 0.
+uint32_t platform_write_console_nonblocking(const char *text, uint32_t len);
 bool platform_emergency_log_save();
 
 // Timing and delay functions.
@@ -184,6 +196,17 @@ mass_storage_mode platform_rebooted_into_mass_storage();
 // This can be used to implement simultaneous transfer to SCSI bus.
 typedef void (*sd_callback_t)(uint32_t bytes_complete);
 void platform_set_sd_callback(sd_callback_t func, const uint8_t *buffer);
+
+#ifdef SD_USE_RP2350_SDIO
+// While enabled, SD card writes can return as soon as the data has been copied to the
+// SDIO driver's write buffer, and the write completes in the background.
+// Any later SD card access waits for it to complete, and retries it after a CRC error.
+#define PLATFORM_HAS_SD_WRITE_BUFFERING 1
+void platform_set_sd_write_buffering(bool enable);
+
+// Number of buffered SD card writes since startup that failed even after retry
+uint32_t platform_get_sd_write_buffer_failures();
+#endif
 
 // Check if there is a serial interface connected
 bool platform_serial_connected();
@@ -357,7 +380,8 @@ void platform_sd_set_bus_guard(bool (*enter)(void), void (*leave)(void));
 
 // While suspended, the callback set with platform_set_sd_callback() is not
 // called. For SD card access that does not belong to the SCSI transfer the
-// callback was installed for.
+// callback was installed for. Write buffering, see
+// platform_set_sd_write_buffering(), is off meanwhile too.
 void platform_sd_callback_suspend(bool suspend);
 
 #ifdef SD_USE_RP2350_SDIO

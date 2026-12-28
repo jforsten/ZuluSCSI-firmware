@@ -56,14 +56,29 @@ void platform_sd_bus_guard_leave(void)
     g_sd_guard_leave();
 }
 
-// Nothing to do on RP2350. The library calls the SCSI transfer callback only
-// for card accesses whose buffer is the one the callback was set for, and the
-// handoff reads and writes through buffers of its own. On RP2040 the driver
-// also calls it from stopTransmission() without that check, which is why it
-// needs this there.
+// Write buffering as the SCSI side has set it for the write in progress
+static volatile bool g_write_buffering;
+
+void platform_set_sd_write_buffering(bool enable)
+{
+    // In this order: a USB storage callback between the two lines restores
+    // the new value, not the old one.
+    g_write_buffering = enable;
+    rp2350_sdio_sdfat_set_write_buffering(enable);
+}
+
+// The SCSI transfer callback needs nothing here on RP2350. The library calls
+// it only for card accesses whose buffer is the one the callback was set for,
+// and the handoff reads and writes through buffers of its own. On RP2040 the
+// driver also calls it from stopTransmission() without that check.
+//
+// Write buffering has to be off, though. A USB storage callback can run while
+// a SCSI write has it on. The callback's own write would then be reported as
+// done before it is on the card, and if it failed, the error would go to the
+// SCSI device that turned the buffering on.
 void platform_sd_callback_suspend(bool suspend)
 {
-    (void)suspend;
+    rp2350_sdio_sdfat_set_write_buffering(!suspend && g_write_buffering);
 }
 
 #endif

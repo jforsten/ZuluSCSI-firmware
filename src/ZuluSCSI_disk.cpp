@@ -320,8 +320,11 @@ void image_config_t::clear()
         image_directory.close();
     }
     this->~image_config_t();
+    // Value-initialization zeroes every member and then constructs the class
+    // members. Do not memset the struct afterwards, that also zeroes the class
+    // members' vtable pointers (e.g. ZCFsFile in ImageBackingStore) and any
+    // virtual call on them then jumps to an invalid address.
     new (this) image_config_t();
-    memset((S2S_TargetCfg*)this, 0, sizeof(image_config_t));
 }
 
 uint32_t image_config_t::get_capacity_lba()
@@ -868,7 +871,7 @@ bool scsiDiskOpenHDDImage(int target_idx, const char *filename, int scsi_lun, in
 
         if (type == S2S_CFG_FIXED)
         {
-            logmsg("---- Configuring as disk drive drive");
+            logmsg("---- Configuring as disk drive");
             img.setDeviceType(S2S_CFG_FIXED);
             autoConfigGeometry(img);
 #ifdef CONTAINER_IMAGE_SUPPORT
@@ -1451,12 +1454,17 @@ void scsiDiskCloseTray(image_config_t &img)
             dbgmsg("------ Device close tray on ID ", (int)target, " ignored, media is handed to USB");
             return;
         }
-        // A finite tape set remains unloaded after its last IMG entry.
-        // Do not silently reinsert the prior volume on INQUIRY or START.
-        if (img.deviceType == S2S_CFG_SEQUENTIAL &&
-            !g_scsi_settings.getDevice(target)->tapeImageLoop &&
-            img.image_index > IMAGE_INDEX_MAX)
+        const auto *cfg = g_scsi_settings.getDevice(target);
+        if (cfg->manualMediaLoad)
         {
+            // Only an operator-selected image reopens the backing file after eject.
+            if (!img.file.isOpen())
+                return;
+        }
+        else if (img.deviceType == S2S_CFG_SEQUENTIAL &&
+                 !cfg->tapeImageLoop && img.image_index > IMAGE_INDEX_MAX)
+        {
+            // A finite tape set remains unloaded after its last IMG entry.
             dbgmsg("------ Tape image sequence exhausted on ID ", (int)target,
                    "; leaving medium absent");
             return;
@@ -1495,6 +1503,17 @@ void scsiDiskCloseTray(image_config_t &img)
 }
 
  
+// ManualMediaLoad: take the medium out of an ejected drive. Closing the backing
+// file keeps host LOAD/START, INQUIRY, status polling, the eject button and
+// bus reset from reinserting it; only an operator-selected image reopens it.
+void scsiDiskManualMediaLoadRemoveMedium(image_config_t &img)
+{
+    logmsg("ManualMediaLoad: ejected media on SCSI ID ", (int)(img.scsiId & S2S_CFG_TARGET_ID_BITS),
+           ", drive stays empty until an image is selected");
+    img.reinsert_after_eject = false;
+    img.file.close();
+}
+
 // Eject and switch image
 void doPerformEject(image_config_t &img)
 {
@@ -1532,15 +1551,21 @@ void doPerformEject(image_config_t &img)
     }
     else
     {
+        const auto *cfg = g_scsi_settings.getDevice(target);
         if (!img.ejected)
         {
             blink_cancel();
-            blinkStatus(g_scsi_settings.getDevice(target)->ejectBlinkTimes, g_scsi_settings.getDevice(target)->ejectBlinkPeriod);;
+            blinkStatus(cfg->ejectBlinkTimes, cfg->ejectBlinkPeriod);
             dbgmsg("------ Device open tray on ID ", (int)target);
             img.ejected = true;
-            if (!switchNextImage(img) &&
+            if (cfg->manualMediaLoad)
+            {
+                scsiDiskManualMediaLoadRemoveMedium(img);
+            }
+            else if (cfg->autoAdvanceImage &&
+                !switchNextImage(img) &&
                 img.deviceType == S2S_CFG_SEQUENTIAL &&
-                !g_scsi_settings.getDevice(target)->tapeImageLoop &&
+                !cfg->tapeImageLoop &&
                 img.image_index > IMAGE_INDEX_MAX)
             {
                 // The host unloaded the last tape. Close its file so the
@@ -1549,15 +1574,17 @@ void doPerformEject(image_config_t &img)
                 logmsg("Tape image sequence exhausted on ID ", (int)target,
                        "; no next image, medium remains absent");
             }
-            if (g_scsi_settings.getDevice(target)->reinsertImmediately)
+            if (cfg->reinsertImmediately)
             {
                 scsiDiskCloseTray(img);
             }
         }
-        else
+        else if (!cfg->manualMediaLoad)
         {
             scsiDiskCloseTray(img);
         }
+        // ManualMediaLoad: a repeated eject leaves the drive as it is, so an image
+        // the operator has already selected stays selected.
     }
 }
 
@@ -2081,6 +2108,7 @@ bool scsiDiskExposesCardFileSystem()
 
 static void diskEjectAction(uint8_t buttonId)
 {
+    controlBoardEjectButtonPressed();
     bool found = false;
     for (uint8_t i = 0; i < S2S_MAX_TARGETS; i++)
     {
@@ -2127,7 +2155,9 @@ static void diskEjectAction(uint8_t buttonId)
         }
     }
 
-    if (!found)
+    // The simple control board display uses an eject button to step through the SCSI IDs, so one
+    // without drives is expected there
+    if (!found && g_scsi_settings.getSystem()->controlBoardInterface != CONTROL_BOARD_INTERFACE_SIMPLE_DISPLAY)
     {
         uint8_t button_num = 0;
         for (uint8_t i = 0; i < 8; i++)
@@ -2215,7 +2245,7 @@ bool scsiDiskCheckAnyNetworkDevicesConfigured()
 extern "C"
 void s2s_configInit(S2S_BoardCfg* config)
 {
-    char tmp[64];
+    char tmp[72];
 
     if (SD.exists(CONFIGFILE))
     {
@@ -2339,12 +2369,27 @@ void s2s_configInit(S2S_BoardCfg* config)
 
     memset(tmp, 0, sizeof(tmp));
     ini_gets("SCSI", "WiFiSSID", "", tmp, sizeof(tmp), CONFIGFILE);
-    if (tmp[0]) memcpy(config->wifiSSID, tmp, sizeof(config->wifiSSID));
+    if (strlen(tmp) >= sizeof(config->wifiSSID))
+    {
+        logmsg("ERROR: WiFiSSID is longer than ", (int)(sizeof(config->wifiSSID) - 1), " characters, ignored");
+    }
+    else if (tmp[0])
+    {
+        strcpy(config->wifiSSID, tmp);
+    }
 
 
     memset(tmp, 0, sizeof(tmp));
     ini_gets("SCSI", "WiFiPassword", "", tmp, sizeof(tmp), CONFIGFILE);
-    if (tmp[0]) memcpy(config->wifiPassword, tmp, sizeof(config->wifiPassword));
+    if (strlen(tmp) >= sizeof(config->wifiPassword))
+    {
+        logmsg("ERROR: WiFiPassword is longer than ", (int)(sizeof(config->wifiPassword) - 1), " characters, not joining Wi-Fi");
+        config->wifiSSID[0] = '\0';
+    }
+    else if (tmp[0])
+    {
+        strcpy(config->wifiPassword, tmp);
+    }
 
     memset(tmp, 0, sizeof(tmp));
     ini_gets("SCSI", "WiFiSecurity", "", tmp, sizeof(tmp), CONFIGFILE);
@@ -3539,6 +3584,80 @@ void diskDataOut_callback(uint32_t bytes_complete)
     }
 }
 
+#ifdef PLATFORM_HAS_SD_WRITE_BUFFERING
+// Can the last SD card write of the current command complete after the status has been sent?
+// Not if the host requires the data to be on the medium before the command completes.
+static bool diskDataOutCanBuffer()
+{
+    uint8_t command = scsiDev.cdb[0];
+    bool is_write = (command == 0x0A || command == 0x2A || command == 0xAA || command == 0x8A);
+    bool fua = (command != 0x0A) && (scsiDev.cdb[1] & 0x08);
+    return is_write && !fua;
+}
+
+// The command whose last write was buffered most recently. Only one buffered
+// write is in progress at a time, so a new failure belongs to this command.
+static struct {
+    uint8_t target_id;
+    uint32_t lba;
+    uint32_t reported_failures; // Failure count already turned into an error
+} g_wrbuf_owner = {0xFF, 0, 0};
+
+static TargetState *findTargetState(uint8_t target_id)
+{
+    for (int i = 0; i < S2S_MAX_TARGETS; i++)
+    {
+        if (scsiDev.targets[i].cfg && scsiDev.targets[i].targetId == target_id)
+        {
+            return &scsiDev.targets[i];
+        }
+    }
+    return NULL;
+}
+
+// Returns true, once, for each buffered write failure not yet reported
+static bool takeWriteBufferFailure()
+{
+    uint32_t failures = platform_get_sd_write_buffer_failures();
+    if (failures == g_wrbuf_owner.reported_failures)
+    {
+        return false;
+    }
+
+    logmsg("Buffered SD card write failed after GOOD status: SCSI ID ", (int)g_wrbuf_owner.target_id,
+           ", command LBA ", g_wrbuf_owner.lba, ", ", (int)(failures - g_wrbuf_owner.reported_failures),
+           " failure(s)");
+    g_wrbuf_owner.reported_failures = failures;
+    return true;
+}
+
+// Make the failed buffered write a deferred error of the target that issued it
+static void setWriteBufferDeferredError()
+{
+    TargetState *target = findTargetState(g_wrbuf_owner.target_id);
+    if (target)
+    {
+        target->deferredErrorPending = 1;
+        target->deferredErrorLba = g_wrbuf_owner.lba;
+    }
+    else
+    {
+        logmsg("ERROR: SCSI ID ", (int)g_wrbuf_owner.target_id,
+               " of the failed buffered write is not active, the error cannot be reported to the host");
+    }
+}
+#endif
+
+void scsiDiskCheckDeferredErrors()
+{
+#ifdef PLATFORM_HAS_SD_WRITE_BUFFERING
+    if (takeWriteBufferFailure())
+    {
+        setWriteBufferDeferredError();
+    }
+#endif
+}
+
 void diskDataOut()
 {
     scsiEnterPhase(DATA_OUT);
@@ -3686,6 +3805,20 @@ void diskDataOut()
             // dbgmsg("SD write ", (int)start, " + ", (int)len, " ", bytearray(buf, len));
             platform_set_sd_callback(&diskDataOut_callback, buf);
             //KM//debuglog("DiskDataOut LEN:",len);
+
+#ifdef PLATFORM_HAS_SD_WRITE_BUFFERING
+            if (scsiDev.target->transfer.bytes_sd + len >= scsiDev.target->transfer.bytes_scsi &&
+                diskDataOutCanBuffer())
+            {
+                // Last write before returning to the main loop. Let the SD card write
+                // complete in the background while the main loop handles the next command.
+                // Disabled again at the end of this function. A failure is reported to
+                // the host as a deferred error, see scsiDiskCheckDeferredErrors().
+                g_wrbuf_owner.target_id = scsiDev.target->targetId & S2S_CFG_TARGET_ID_BITS;
+                g_wrbuf_owner.lba = transfer.lba;
+                platform_set_sd_write_buffering(true);
+            }
+#endif
 
 #ifdef PLATFORM_AS400
             if (g_disk_transfer.writesame_count)
@@ -3842,6 +3975,11 @@ void diskDataOut()
         // data writes are not cached.
         img.file.flush();
     }
+
+#ifdef PLATFORM_HAS_SD_WRITE_BUFFERING
+    // Any SD card access after this waits for the buffered write to complete
+    platform_set_sd_write_buffering(false);
+#endif
 }
 
 /*****************/
@@ -4925,7 +5063,31 @@ int scsiDiskCommand()
     else if (unlikely(command == 0x35))
     {
         // SYNCHRONIZE CACHE
+#ifdef PLATFORM_HAS_SD_WRITE_BUFFERING
+        // The last SD card write of a command can still be in progress.
+        // Complete it, and report it here if it fails. A failure found earlier
+        // was already reported as a deferred error before this command ran.
+        bool synced = SD.card()->syncDevice();
+        bool failed = false;
+        if (takeWriteBufferFailure())
+        {
+            if (g_wrbuf_owner.target_id == (scsiDev.target->targetId & S2S_CFG_TARGET_ID_BITS))
+                failed = true;
+            else
+                setWriteBufferDeferredError(); // Written by another target, report it there
+        }
+        if (!synced || failed)
+        {
+            logmsg("SYNCHRONIZE CACHE failed: SD card sync ", synced ? "ok" : "failed",
+                   failed ? ", buffered write lost" : "");
+            scsiDev.status = CHECK_CONDITION;
+            scsiDev.target->sense.code = MEDIUM_ERROR;
+            scsiDev.target->sense.asc = WRITE_ERROR_AUTO_REALLOCATION_FAILED;
+            scsiDev.phase = STATUS;
+        }
+#else
         // We don't have a cache. do nothing.
+#endif
     }
     else if (unlikely(command == 0x2F))
     {
@@ -5254,7 +5416,9 @@ void scsiDiskReset()
             // rewind drive
             tapeRewind(img, i);
         }
-        else  if (img.deviceType == S2S_CFG_OPTICAL && !g_scsi_settings.getDevice(i)->keepCurrentImageOnBusReset)
+        else  if (img.deviceType == S2S_CFG_OPTICAL &&
+                  !g_scsi_settings.getDevice(i)->keepCurrentImageOnBusReset &&
+                  !g_scsi_settings.getDevice(i)->manualMediaLoad)
         {
             // Reinsert any ejected CD-ROMs on BUS RESET and restart from first image
             cdromReinsertFirstImage(img);
