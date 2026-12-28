@@ -25,7 +25,7 @@
 // and an insert to each host.
 //
 // Enabled with USBMediaHandoff = 1 in the [SCSI] section of the config file.
-// See research/usb-media-handoff/ for the reasoning and the serial protocol.
+// See docs/MediaHandoff.md for the settings and the serial protocol.
 
 #pragma once
 

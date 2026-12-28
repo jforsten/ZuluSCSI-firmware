@@ -30,8 +30,10 @@
 #include <hardware/gpio.h>
 #include <hardware/pio.h>
 #include <hardware/uart.h>
+#include <hardware/i2c.h>
 #include <hardware/pll.h>
 #include <hardware/clocks.h>
+#include <hardware/vreg.h>
 #include <hardware/spi.h>
 #include <hardware/adc.h>
 #include <hardware/pwm.h>
@@ -43,6 +45,7 @@
 #include "custom_timings.h"
 #include <ZuluSCSI_settings.h>
 #include "ZuluSCSI_usb_console_media.h"
+#include "ZuluSCSI_usb_console_device.h"
 #include "ZuluSCSI_usb_console_erase.h"
 #include "ZuluSCSI_usb_handoff.h"
 #include "ZuluSCSI_sd_trimcheck.h"
@@ -138,7 +141,8 @@ typedef enum
     USB_INPUT_BUTTON_4,
     USB_INPUT_MEDIA_SUBMENU,
     USB_INPUT_ERASE_SD_CARD,
-    USB_INPUT_SD_TRIMCHECK
+    USB_INPUT_SD_TRIMCHECK,
+    USB_INPUT_DEVICE_SUBMENU
 }
 usb_input_type_t;
 
@@ -182,10 +186,46 @@ static void gpio_conf(uint gpio, gpio_function_t fn, bool pullup, bool pulldown,
     }
 }
 
+// I2C runs from clk_sys, and i2c_set_baudrate() computes its SCL dividers from
+// the clock at the time it is called. Read the baud rate of each enabled I2C
+// before reclocking, so it can be set again for the new clock afterwards.
+static void reclock_save_i2c_baudrates(uint32_t baud[NUM_I2CS])
+{
+    uint32_t sys_hz = clock_get_hz(clk_sys);
+    for (uint i = 0; i < NUM_I2CS; i++)
+    {
+        i2c_hw_t *hw = i2c_get_hw(I2C_INSTANCE(i));
+        uint32_t period = hw->fs_scl_hcnt + hw->fs_scl_lcnt;
+        baud[i] = 0;
+        if ((hw->enable & I2C_IC_ENABLE_ENABLE_BITS) && period > 0)
+        {
+            // Let a transfer in progress finish before the clock changes
+            absolute_time_t timeout = make_timeout_time_ms(10);
+            while ((hw->status & I2C_IC_STATUS_ACTIVITY_BITS) && !time_reached(timeout))
+            {
+            }
+            baud[i] = (sys_hz + period / 2) / period;
+        }
+    }
+}
+
+static void reclock_restore_i2c_baudrates(const uint32_t baud[NUM_I2CS])
+{
+    for (uint i = 0; i < NUM_I2CS; i++)
+    {
+        if (baud[i] != 0)
+        {
+            i2c_set_baudrate(I2C_INSTANCE(i), baud[i]);
+        }
+    }
+}
+
 static void reclock() {
     // ensure UART is fully drained before we mess up its clock
     if (uart_is_enabled(uart0))
         uart_tx_wait_blocking(uart0);
+    uint32_t i2c_baud[NUM_I2CS];
+    reclock_save_i2c_baudrates(i2c_baud);
     // switch clk_sys and clk_peri to pll_usb
     // see code in 2.15.6.1 of the datasheet for useful comments
     clock_configure(clk_sys,
@@ -198,6 +238,16 @@ static void reclock() {
             CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB,
             48 * MHZ,
             48 * MHZ);
+#ifdef ZULUSCSI_MCU_RP23XX
+    // Clocks above 252 MHz need a raised core voltage.
+    // Raise it before speeding up, and only lower it after slowing down.
+    bool overclocked = g_zuluscsi_timings->clk_hz > 252000000;
+    if (overclocked)
+    {
+        vreg_set_voltage(VREG_VOLTAGE_1_20);
+        busy_wait_us(10000);
+    }
+#endif
     // reset PLL
     pll_init(pll_sys,
         g_zuluscsi_timings->pll.refdiv,
@@ -216,9 +266,14 @@ static void reclock() {
             CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS,
             g_zuluscsi_timings->clk_hz,
             g_zuluscsi_timings->clk_hz);
+#ifdef ZULUSCSI_MCU_RP23XX
+    if (!overclocked)
+        vreg_set_voltage(VREG_VOLTAGE_DEFAULT);
+#endif
     // reset UART for the new clock speed
     if (uart_is_enabled(uart0))
         uart_init(uart0, 1000000);
+    reclock_restore_i2c_baudrates(i2c_baud);
 }
 
 uint32_t platform_sys_clock_in_hz()
@@ -790,8 +845,10 @@ void platform_late_init()
     logmsg("Reclock Wide based boards to standardized speed");
     platform_reclock(SPEED_GRADE_BASE_155MHZ);
 #elif defined(ZULUSCSI_BLASTER)
+    // The RM2 Wi-Fi module no longer needs a lower clock: its PIO SPI divider
+    // follows the system clock (CYW43_PIO_CLOCK_DIV_DYNAMIC).
     logmsg("Reclock Blaster based boards to standardized speed");
-    platform_reclock(SPEED_GRADE_BASE_155MHZ);
+    platform_reclock(SPEED_GRADE_BASE_203MHZ);
 #elif defined(ZULUSCSI_PICO_2) || (defined(ZULUSCSI_BSV2) && defined(ZULUSCSI_MCU_RP23XX))
     logmsg("Reclock Pico 2/2W based boards to standardized speed");
     platform_reclock(SPEED_GRADE_BASE_155MHZ);
@@ -836,12 +893,7 @@ void platform_late_init()
     }
     else
     {
-#  if ZULUSCSI_BLASTER
-            logmsg("RM2 not found, upclocking");
-            platform_reclock(SPEED_GRADE_BASE_203MHZ);
-#  else
-            logmsg("RM2 not found");
-#  endif
+        logmsg("RM2 not found");
     }
 #endif 
 
@@ -1241,6 +1293,12 @@ uint32_t platform_write_to_serial(uint8_t* data, uint32_t len)
 // off that hot path while still letting long-running loops report progress.
 #define USB_LOG_POLL_INTERVAL_MS 50
 
+// A line written by platform_write_console() has not been ended
+static bool g_usb_console_line_open;
+
+// Position in the log buffer up to which the log has been sent to USB
+static uint32_t g_usb_log_pos;
+
 // Send log data to USB UART if USB is connected.
 // Data is retrieved from the shared log ring buffer and
 // this function sends as much as fits in USB CDC buffer.
@@ -1253,7 +1311,7 @@ uint32_t platform_write_to_serial(uint8_t* data, uint32_t len)
 static int32_t usb_log_poll()
 {
 #ifndef PIO_FRAMEWORK_ARDUINO_NO_USB
-    static uint32_t logpos = 0;
+    uint32_t &logpos = g_usb_log_pos;
 
     if (!usb_serial_connected()) return -1;
 
@@ -1275,6 +1333,13 @@ static int32_t usb_log_poll()
 
     // If the USB CDC buffer is full this may write nothing at all
     uint32_t actual = 0;
+    if (g_usb_console_line_open)
+    {
+        // Start the log output on a new line
+        if (Serial.availableForWrite() < 2) return available;
+        Serial.write((const uint8_t *)"\r\n", 2);
+        g_usb_console_line_open = false;
+    }
     if (Serial.availableForWrite())
     {
         actual = Serial.write(data, len);
@@ -1296,6 +1361,50 @@ void platform_flush_usb_log()
     {
         platform_reset_watchdog();
     }
+}
+
+void platform_write_console(const char *text)
+{
+    if (!platform_serial_connected()) return;
+    platform_flush_usb_log();
+
+    const uint8_t *p = (const uint8_t *)text;
+    uint32_t remaining = strlen(text);
+    uint32_t start = millis();
+    while (remaining > 0 && (uint32_t)(millis() - start) < 100)
+    {
+        uint32_t sent = platform_write_to_serial((uint8_t *)p, remaining);
+        if (sent > 0) start = millis();
+        p += sent;
+        remaining -= sent;
+        platform_reset_watchdog();
+    }
+
+    size_t len = strlen(text);
+    g_usb_console_line_open = (len > 0 && text[len - 1] != '\n');
+}
+
+uint32_t platform_write_console_nonblocking(const char *text, uint32_t len)
+{
+#ifndef PIO_FRAMEWORK_ARDUINO_NO_USB
+    if (len == 0 || g_log_lock || !usb_serial_connected()) return 0;
+
+#ifdef PLATFORM_MASS_STORAGE
+    if (platform_msc_lock_get()) return 0; // Avoid re-entrant USB events
+#endif
+
+    // Do not split log lines that are still being sent
+    if (log_get_buffer_len() != g_usb_log_pos) return 0;
+
+    uint32_t sent = platform_write_to_serial((uint8_t *)text, len);
+    if (sent > 0)
+    {
+        g_usb_console_line_open = (text[sent - 1] != '\n');
+    }
+    return sent;
+#else
+    return 0;
+#endif
 }
 
 // Grab input from USB Serial terminal
@@ -1675,8 +1784,14 @@ void platform_poll()
 {
     usb_input_poll();
     usb_log_poll();
+    serialDeviceMenuPoll();
     adc_poll();
     led_pwm_breath_poll();
+
+#ifdef SD_USE_RP2350_SDIO
+    // Retry a buffered SD card write if it failed in the background
+    rp2350_sdio_sdfat_poll();
+#endif
 
 #if defined(ENABLE_AUDIO_OUTPUT_SPDIF) || defined(ENABLE_AUDIO_OUTPUT_I2S)
     if (!g_scsi_initiator)
@@ -2247,6 +2362,13 @@ static usb_input_type_t serial_menu(menu_context_t context)
             return USB_INPUT_NONE;
         }
 
+        // Route to the device info submenu while it is active
+        if (serialDeviceMenuActive())
+        {
+            serialDeviceMenuProcess((char)read);
+            return USB_INPUT_NONE;
+        }
+
         switch((char) read)
         {
             case 'X':
@@ -2326,6 +2448,13 @@ static usb_input_type_t serial_menu(menu_context_t context)
                 else
                     match_keyed = false;
                 break;
+            case 'V':
+            case 'v':
+                if (context ==  MENU_CONTEXT_TARGET_MAIN)
+                    input_type = USB_INPUT_DEVICE_SUBMENU;
+                else
+                    match_keyed = false;
+                break;
             case 'Y':
             case 'y':
                 yes_keyed = true;
@@ -2367,6 +2496,7 @@ static usb_input_type_t serial_menu(menu_context_t context)
                 (context == MENU_CONTEXT_TARGET_MAIN && g_enabled_cow_buttons & 8)     ? "    '4' - push function button 4 (cow init, currently ": "", (g_enabled_cow_buttons & 8) ? ((g_cow_button_state & 8) ? "enabled)\r\n" : "disabled)\r\n") : "",
 
                 (context == MENU_CONTEXT_TARGET_MAIN) ? "    'm' - media management (image select, eject, insert)\r\n" : "",
+                (context == MENU_CONTEXT_TARGET_MAIN) ? "    'v' - device info and transfer throughput\r\n" : "",
                 (context == MENU_CONTEXT_TARGET_MAIN) ? "    'c' - check how the SD card handles erase (TRIM), uses a temporary file\r\n" : "",
                 (context == MENU_CONTEXT_TARGET_MAIN) ? "    't' - erase (TRIM) entire SD card -- DESTROYS ALL DATA\r\n" : ""
                 "  press 'y' after a command to confirm and execute"
@@ -2463,6 +2593,9 @@ static usb_input_type_t serial_menu(menu_context_t context)
                 case USB_INPUT_SD_TRIMCHECK:
                     sdTrimCheckRun();
                     break;
+                case USB_INPUT_DEVICE_SUBMENU:
+                    serialDeviceMenuEnter();
+                    break;
                 default:
                     input_type = USB_INPUT_NONE;
             }
@@ -2542,6 +2675,9 @@ static usb_input_type_t serial_menu(menu_context_t context)
                 case USB_INPUT_MEDIA_SUBMENU:
                     logmsg("Enter media management submenu, press 'y' to engage or any key to clear");
                     break;
+                case USB_INPUT_DEVICE_SUBMENU:
+                    logmsg("Enter device info and throughput submenu, press 'y' to engage or any key to clear");
+                    break;
                 default:
                     input_type = USB_INPUT_NONE;
             }
@@ -2580,6 +2716,19 @@ SdioConfig g_sd_sdio_config(DMA_SDIO);
 void platform_set_sd_callback(sd_callback_t func, const uint8_t *buffer)
 {
     rp2350_sdio_sdfat_set_callback(func, buffer);
+}
+
+#ifndef PLATFORM_HAS_USB_MEDIA_HANDOFF
+// With the media handoff this is in sd_card_rp2350_handoff.cpp
+void platform_set_sd_write_buffering(bool enable)
+{
+    rp2350_sdio_sdfat_set_write_buffering(enable);
+}
+#endif
+
+uint32_t platform_get_sd_write_buffer_failures()
+{
+    return rp2350_sdio_sdfat_get_write_buffer_failures();
 }
 #endif
 #endif

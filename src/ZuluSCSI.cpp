@@ -519,8 +519,15 @@ bool createImageFile(char *imgname, uint64_t size)
   bool is_preallocated = false;
   if (file.preAllocate(size + footer_size))
   {
-    file.setValidLength(size + footer_size);
-    is_preallocated = true;
+    // Only exFAT knows a valid data length, so that the clusters that were
+    // just allocated read as zeros without writing them. On FAT12/16/32
+    // setValidLength() only compares the length with the file size and always
+    // succeeds, but the clusters keep whatever data the card had there before
+    // (e.g. the remains of a deleted image), so they must be zeroed below.
+    if (fat_type == FAT_TYPE_EXFAT && file.setValidLength(size + footer_size))
+    {
+      is_preallocated = true;
+    }
   }
   else
   {
@@ -1638,6 +1645,52 @@ static bool mountSDCard()
   return true;
 }
 
+#ifdef RECLOCKING_SUPPORTED
+// Mount the SD card again after the system clock changed. Some cards do not
+// respond to commands for a while after the clock change (seen: up to about
+// 1.1 s on a Blaster), so keep retrying for a time before giving up and
+// leaving it to the main loop's card detection.
+static bool mountSDCardAfterReclock()
+{
+  const uint32_t retry_time_ms = 2000;
+  const uint32_t max_retry_delay_ms = 400;
+  uint32_t retry_delay_ms = 50;
+  uint32_t start = millis();
+
+  for (int attempt = 1; ; attempt++)
+  {
+    if (mountSDCard())
+    {
+      if (attempt > 1)
+      {
+        logmsg("SD card mounted after reclock on attempt ", attempt, ", ",
+               (int)(millis() - start), " ms after the first try");
+      }
+      return true;
+    }
+
+    uint32_t elapsed = millis() - start;
+    if (attempt == 1)
+    {
+      logmsg("SD card not responding after reclock, error ", SD.sdErrorCode(),
+             " data ", (uint32_t)SD.sdErrorData(), ", retrying for up to ", (int)retry_time_ms, " ms");
+    }
+
+    if (elapsed >= retry_time_ms)
+    {
+      logmsg("ERROR: SD card mount after reclock failed after ", attempt, " attempts in ",
+             (int)elapsed, " ms, last error ", SD.sdErrorCode(), " data ", (uint32_t)SD.sdErrorData());
+      return false;
+    }
+
+    platform_reset_watchdog();
+    delay(retry_delay_ms);
+    retry_delay_ms *= 2;
+    if (retry_delay_ms > max_retry_delay_ms) retry_delay_ms = max_retry_delay_ms;
+  }
+}
+#endif
+
 // `power_on_with_sd` is true only for the power-on call, made once the card
 // has mounted and before the SCSI bus has been served. It is what lends
 // scsiDev.data to zpdbProfilesInit() so it can ingest /zulu_profiles. The
@@ -2142,6 +2195,43 @@ static void init_eject_button()
 }
 
 extern uint32_t g_i2c_bus_speed;
+// Set by zuluscsi_setup_sd_card() when ControlBoardEEPROMProgramming = 1 with a good
+// ZULUCONTROLBOARDEEPROM*.ini file. SCSI isn't started, and zuluscsi_setup() runs
+// control_board_programming_loop() after USB MSC mode.
+static bool g_control_board_programming = false;
+
+// SCSI has been started, programming can't replace it until the next boot
+static bool g_scsi_started = false;
+
+// The ZuluSCSI only programs control boards. SCSI isn't started, so the bus is never serviced.
+// Doesn't return, setting ControlBoardEEPROMProgramming = 0 and rebooting goes back to normal.
+static void control_board_programming_loop()
+{
+  init_logfile();
+  logmsg("Control board programming mode, SCSI is off until ControlBoardEEPROMProgramming = 0. "
+         "Connect the control boards one at a time.");
+  while (true)
+  {
+    platform_reset_watchdog();
+    platform_poll();
+    controlBoardEEPROMPoll();
+    save_logfile();
+
+    if (g_rebooting)
+    {
+      save_logfile(true);
+      g_logfile.close();
+      SD.card()->syncDevice();
+      platform_reset_mcu(1000);
+      while (true)
+      {
+        platform_poll();
+        platform_reset_watchdog();
+      }
+    }
+  }
+}
+
 // Place all the setup code that requires the SD card to be initialized here
 // Which is pretty much everything after platform_init and and platform_late_init
 static void zuluscsi_setup_sd_card(bool wait_for_card = true)
@@ -2172,6 +2262,7 @@ static void zuluscsi_setup_sd_card(bool wait_for_card = true)
 
     if (romDriveCheckPresent())
     {
+      g_scsi_started = true;
       reinitSCSI(false); // no card was present, so there is nothing to ingest
       if (g_romdrive_active)
       {
@@ -2239,6 +2330,24 @@ static void zuluscsi_setup_sd_card(bool wait_for_card = true)
     ini_gets("SCSI", "System", "", presetName, sizeof(presetName), CONFIGFILE);
     scsi_system_settings_t *cfg = g_scsi_settings.initSystem(presetName, true);
 
+    // Read again when USB MSC mode exits, so changes made over USB take effect
+    if (g_scsi_started)
+    {
+      if (cfg->controlBoardEEPROMProgramming)
+      {
+        logmsg("ControlBoardEEPROMProgramming takes effect when the ZuluSCSI reboots, SCSI has already started");
+      }
+      g_control_board_programming = false;
+    }
+    else
+    {
+      g_control_board_programming = controlBoardEEPROMInit();
+    }
+    if (g_control_board_programming)
+    {
+      return; // zuluscsi_setup() runs the programming loop after USB MSC mode
+    }
+
     initUIPostSDInit(true);
 
     #ifdef RECLOCKING_SUPPORTED
@@ -2246,10 +2355,23 @@ static void zuluscsi_setup_sd_card(bool wait_for_card = true)
     if (speed_grade != zuluscsi_speed_grade_t::SPEED_GRADE_DEFAULT)
     { 
       logmsg("Speed grade set to ", g_scsi_settings.getSpeedGradeString(), " reclocking system");
+
+      // Finish any SD card transfer before the clock changes. A read left open
+      // for prefetch, or a write the card is still programming, must not be cut
+      // off by the reclock, or the card can fail to respond to reinitialization.
+      // The log file is closed here, while the card still works, rather than
+      // after the reclock in mountSDCard().
+      g_logfile.close();
+      if (g_sdcard_present && SD.card() && !SD.card()->syncDevice())
+      {
+        logmsg("Finishing SD card transfers before reclocking failed, error ", SD.sdErrorCode(),
+               " data ", (uint32_t)SD.sdErrorData());
+      }
+
       if (platform_reclock(speed_grade))
       {
         logmsg("======== Reinitializing ZuluSCSI after reclock ========");
-        g_sdcard_present = mountSDCard();
+        g_sdcard_present = mountSDCardAfterReclock();
       }
     }
     else
@@ -2287,6 +2409,7 @@ static void zuluscsi_setup_sd_card(bool wait_for_card = true)
       kiosk_restore_images();
 
     init_logfile();
+    g_scsi_started = true;
     reinitSCSI(true); // power-on with a card: the one place profiles are ingested
 
     boot_delay_ms = cfg->initPostDelay;
@@ -2355,6 +2478,11 @@ extern "C" void zuluscsi_setup(void)
     }
   }
 #endif
+
+  if (g_control_board_programming)
+  {
+    control_board_programming_loop(); // doesn't return
+  }
 
   // Offer removable-media images to a USB host while emulation runs.
   // Does nothing unless USBMediaHandoff is set in the config file.

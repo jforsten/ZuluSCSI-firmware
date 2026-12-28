@@ -29,6 +29,8 @@
 #include <ZuluSCSI_platform_config.h>
 #include "ZuluSCSI_platform.h"
 #include <strings.h>
+#include <stdio.h>
+#include <inttypes.h>
 #include <minIni.h>
 #include <minIni_cache.h>
 
@@ -71,7 +73,8 @@ const char * const speed_grade_strings[] =
     "Test_6",
     "Test_7",
     "Test_8",
-    "Test_9"
+    "Test_9",
+    "Base254MHz"
 };
 
 // must be in the same order as zuluscsi_wifi_security_t in ZuluSCSI_settings.h
@@ -81,6 +84,21 @@ const char * const wifi_security_strings[] =
     "WPA2AES",
     "WPA3",
     "WPA3WPA2"
+};
+
+// must be in the same order as zuluscsi_control_board_display_size_t in ZuluSCSI_settings.h
+const char * const control_board_display_size_strings[] =
+{
+    "128x64",
+    "128x32",
+    "128x32on64"
+};
+
+// must be in the same order as zuluscsi_control_board_interface_t in ZuluSCSI_settings.h
+const char * const control_board_interface_strings[] =
+{
+    "Default",
+    "SimpleDisplay"
 };
 
 #ifdef PLATFORM_AS400
@@ -587,14 +605,38 @@ static void readIniSCSIDeviceSetting(scsi_device_settings_t &cfg, const char *se
 
     cfg.nameFromImage =  log_ini_getbool(section, "NameFromImage", cfg.nameFromImage, CONFIGFILE, log_settings);
     cfg.rightAlignStrings =  log_ini_getbool(section, "RightAlignStrings", cfg.rightAlignStrings , CONFIGFILE, log_settings);
+    // ReinsertDisable and ManualMediaLoad are read first: they change the defaults of the
+    // reinsert settings below, which can then still be enabled explicitly
+    // (except under ManualMediaLoad, which is enforced after all settings are read).
+    cfg.reinsertDisable = log_ini_getbool(section, "ReinsertDisable", cfg.reinsertDisable, CONFIGFILE, log_settings);
+    cfg.manualMediaLoad = log_ini_getbool(section, "ManualMediaLoad", cfg.manualMediaLoad, CONFIGFILE, log_settings);
+    if (cfg.manualMediaLoad)
+    {
+        cfg.reinsertDisable = true;
+        cfg.autoAdvanceImage = false;
+    }
+    if (cfg.reinsertDisable)
+    {
+        cfg.reinsertOnInquiry = false;
+        cfg.reinsertAfterEject = false;
+    }
     cfg.reinsertOnInquiry =  log_ini_getbool(section, "ReinsertCDOnInquiry", cfg.reinsertOnInquiry, CONFIGFILE, log_settings);
     cfg.reinsertAfterEject =  log_ini_getbool(section, "ReinsertAfterEject", cfg.reinsertAfterEject, CONFIGFILE, log_settings);
+    cfg.autoAdvanceImage = log_ini_getbool(section, "AutoAdvanceImage", cfg.autoAdvanceImage, CONFIGFILE, log_settings);
     cfg.reinsertImmediately =  log_ini_getbool(section, "ReinsertImmediately", cfg.reinsertImmediately, CONFIGFILE, log_settings);
     cfg.ejectOnStop =  log_ini_getbool(section, "EjectOnStop", cfg.ejectOnStop, CONFIGFILE, log_settings);
     cfg.tapeImageLoop = log_ini_getbool(section, "TapeImageLoop", cfg.tapeImageLoop, CONFIGFILE, log_settings);
     cfg.activityLed = log_ini_getl(section, "ActivityLED", cfg.activityLed, CONFIGFILE, log_settings);
     cfg.keepCurrentImageOnBusReset =  log_ini_getbool(section, "KeepCurrentImageOnBusReset", cfg.keepCurrentImageOnBusReset, CONFIGFILE, log_settings);
     cfg.disableMacSanityCheck =  log_ini_getbool(section, "DisableMacSanityCheck", cfg.disableMacSanityCheck, CONFIGFILE, log_settings);
+
+    if (cfg.manualMediaLoad && (cfg.reinsertOnInquiry || cfg.reinsertAfterEject || cfg.autoAdvanceImage))
+    {
+        logmsg("---- ManualMediaLoad is set in [", section, "]: ignoring ReinsertCDOnInquiry, ReinsertAfterEject and AutoAdvanceImage");
+        cfg.reinsertOnInquiry = false;
+        cfg.reinsertAfterEject = false;
+        cfg.autoAdvanceImage = false;
+    }
 
     cfg.sectorSDBegin =  log_ini_getl(section, "SectorSDBegin", cfg.sectorSDBegin, CONFIGFILE, log_settings);
     cfg.sectorSDEnd =  log_ini_getl(section, "SectorSDEnd", cfg.sectorSDEnd, CONFIGFILE, log_settings);
@@ -694,7 +736,14 @@ scsi_system_settings_t *ZuluSCSISettings::initSystem(const char *presetName, boo
     cfgSys.controlBoardFlipDisplay = false;
     cfgSys.controlBoardDimDisplay = false;
     cfgSys.controlBoardScreenSaverTimeSec = 300; // 5 mins
-    cfgSys.controlBoardScreenSaverStyle = 2; // Slow Random ZuluSCSI logo. Very low load.
+    cfgSys.controlBoardScreenSaverStyle = 1; // Blank screen. No load.
+    cfgSys.controlBoardDisplaySize = CONTROL_BOARD_DISPLAY_128X64;
+    cfgSys.controlBoardTextScrollRate = 3;
+    cfgSys.controlBoardInterface = CONTROL_BOARD_INTERFACE_DEFAULT;
+    cfgSys.controlBoardCacheAlphabetical = true;
+    cfgSys.controlBoardEEPROMProgramming = false;
+    cfgSys.controlBoardDisplaySizeSet = false;
+    cfgSys.controlBoardFlipDisplaySet = false;
     cfgSys.useFATAllocSize = false;
 #ifdef ZULUSCSI_MCU_RP20XX
     cfgSys.enableCDAudio = false;
@@ -728,6 +777,8 @@ scsi_system_settings_t *ZuluSCSISettings::initSystem(const char *presetName, boo
 #ifdef ENABLE_COW
     cfgSys.cowBufferSize = DEFAULT_COW_BUFFER_SIZE;
 #endif
+
+    cfgSys.legacySerialNumber = false;
 
 // setting set for all or specific devices
     cfgDev.deviceType = S2S_CFG_NOT_SET;
@@ -773,6 +824,9 @@ scsi_system_settings_t *ZuluSCSISettings::initSystem(const char *presetName, boo
     cfgDev.tapeImageLoop = true; // Default: preserve legacy IMG wraparound
     cfgDev.as400TapeModel = 0; // Default AS400_CISC tape: IBM 4100
     cfgDev.activityLed = -1; // Default: activity LED off for network devices only
+    cfgDev.reinsertDisable = false;
+    cfgDev.autoAdvanceImage = true; // Default: eject switches to the next image
+    cfgDev.manualMediaLoad = false;
 
 
     // System-specific defaults
@@ -906,11 +960,51 @@ scsi_system_settings_t *ZuluSCSISettings::initSystem(const char *presetName, boo
     cfgSys.enableParity =  log_ini_getbool("SCSI", "EnableParity", cfgSys.enableParity, CONFIGFILE, log_settings);
     cfgSys.controlBoardDisable =  log_ini_getbool("SCSI", "ControlBoardDisable", cfgSys.controlBoardDisable, CONFIGFILE, log_settings);
     cfgSys.controlBoardCache =  log_ini_getbool("SCSI", "ControlBoardCache", cfgSys.controlBoardCache, CONFIGFILE, log_settings);
+    cfgSys.controlBoardCacheAlphabetical = log_ini_getbool("SCSI", "ControlBoardCacheAlphabetical", cfgSys.controlBoardCacheAlphabetical, CONFIGFILE, log_settings);
+    cfgSys.controlBoardEEPROMProgramming = log_ini_getbool("SCSI", "ControlBoardEEPROMProgramming", cfgSys.controlBoardEEPROMProgramming, CONFIGFILE, log_settings);
     cfgSys.controlBoardReverseRotary =  log_ini_getbool("SCSI", "ControlBoardReverseRotary", cfgSys.controlBoardReverseRotary, CONFIGFILE, log_settings);
     cfgSys.controlBoardFlipDisplay =  log_ini_getbool("SCSI", "ControlBoardFlipDisplay", cfgSys.controlBoardFlipDisplay, CONFIGFILE, log_settings);
+    if (ini_haskey("SCSI", "ControlBoardFlipDisplay", CONFIGFILE))
+    {
+        cfgSys.controlBoardFlipDisplaySet = true;
+    }
     cfgSys.controlBoardDimDisplay =  log_ini_getbool("SCSI", "ControlBoardDimDisplay", cfgSys.controlBoardDimDisplay, CONFIGFILE, log_settings);
     cfgSys.controlBoardScreenSaverTimeSec =  log_ini_getl("SCSI", "ControlBoardScreenSaverTimeSec", cfgSys.controlBoardScreenSaverTimeSec, CONFIGFILE, log_settings);
-    cfgSys.controlBoardScreenSaverStyle =  log_ini_getl("SCSI", "ControlBoardScreenSaverStyle", cfgSys.controlBoardScreenSaverStyle, CONFIGFILE, log_settings);   
+    cfgSys.controlBoardScreenSaverStyle =  log_ini_getl("SCSI", "ControlBoardScreenSaverStyle", cfgSys.controlBoardScreenSaverStyle, CONFIGFILE, log_settings);
+
+    char displaySize[16];
+    log_ini_gets("SCSI", "ControlBoardDisplaySize", "", displaySize, sizeof(displaySize), CONFIGFILE, log_settings);
+    if (displaySize[0] != '\0')
+    {
+        cfgSys.controlBoardDisplaySize = stringToControlBoardDisplaySize(displaySize);
+        cfgSys.controlBoardDisplaySizeSet = true;
+    }
+
+    // 0 doesn't scroll, a negative rate bounces back and forth instead of looping round
+    long textScrollRate = log_ini_getl("SCSI", "ControlBoardTextScrollRate", cfgSys.controlBoardTextScrollRate, CONFIGFILE, log_settings);
+    if (textScrollRate < -10)
+    {
+        textScrollRate = -10;
+    }
+    else if (textScrollRate > 10)
+    {
+        textScrollRate = 10;
+    }
+    cfgSys.controlBoardTextScrollRate = textScrollRate;
+
+    char controlBoardInterface[16];
+    log_ini_gets("SCSI", "ControlBoardInterface", "", controlBoardInterface, sizeof(controlBoardInterface), CONFIGFILE, log_settings);
+    if (controlBoardInterface[0] != '\0')
+    {
+        cfgSys.controlBoardInterface = stringToControlBoardInterface(controlBoardInterface);
+    }
+
+    // The simple display has no screen saver unless ControlBoardScreenSaverTimeSec asks for one
+    if (cfgSys.controlBoardInterface == CONTROL_BOARD_INTERFACE_SIMPLE_DISPLAY
+        && !ini_haskey("SCSI", "ControlBoardScreenSaverTimeSec", CONFIGFILE))
+    {
+        cfgSys.controlBoardScreenSaverTimeSec = 0;
+    }
 
     cfgSys.useFATAllocSize = log_ini_getbool("SCSI", "UseFATAllocSize", cfgSys.useFATAllocSize, CONFIGFILE, log_settings);
     cfgSys.enableCDAudio = log_ini_getbool("SCSI", "EnableCDAudio", cfgSys.enableCDAudio, CONFIGFILE, log_settings);
@@ -944,6 +1038,8 @@ scsi_system_settings_t *ZuluSCSISettings::initSystem(const char *presetName, boo
     cfgSys.initiatorParity = log_ini_getbool("SCSI", "InitiatorParity", cfgSys.initiatorParity, CONFIGFILE, log_settings);
 
     cfgSys.dumpCachedSettings = log_ini_getbool("SCSI", "DumpCachedSettings", cfgSys.dumpCachedSettings, CONFIGFILE, log_settings);
+
+    cfgSys.legacySerialNumber = log_ini_getbool("SCSI", "LegacySerialNumber", cfgSys.legacySerialNumber, CONFIGFILE, log_settings);
 
     // No need to log this setting - it will print info when true
     cfgSys.printProfiles = ini_getbool("SCSI", "PrintProfiles", cfgSys.printProfiles, CONFIGFILE);
@@ -984,16 +1080,21 @@ scsi_system_settings_t *ZuluSCSISettings::initSystem(const char *presetName, boo
     log_ini_getbool("SCSI", "USBMediaHandoff", false, CONFIGFILE, log_settings);
     log_ini_getl("SCSI", "USBMediaHandoffQuietTime", 500, CONFIGFILE, log_settings);
     log_ini_getl("SCSI", "USBMediaHandoffTakeTimeout", 5000, CONFIGFILE, log_settings);
+    log_ini_getl("SCSI", "USBMediaHandoffHoldTimeout", 0, CONFIGFILE, log_settings);
+    log_ini_getbool("SCSI", "USBMediaHandoffHoldReadyCheck", false, CONFIGFILE, log_settings);
     log_ini_getbool("SCSI", "WiFiMediaHandoff", false, CONFIGFILE, log_settings);
     log_ini_gets("SCSI", "WiFiMediaHandoffIP", "", tmp, sizeof(tmp), CONFIGFILE, log_settings);
     log_ini_gets("SCSI", "WiFiMediaHandoffNetmask", "", tmp, sizeof(tmp), CONFIGFILE, log_settings);
     log_ini_gets("SCSI", "WiFiMediaHandoffGateway", "", tmp, sizeof(tmp), CONFIGFILE, log_settings);
     log_ini_getl("SCSI", "WiFiMediaHandoffPort", 4321, CONFIGFILE, log_settings);
     log_ini_gets("SCSI", "WiFiMediaHandoffKey", "", tmp, sizeof(tmp), CONFIGFILE, log_settings, &log_gets_password);
+    log_ini_getbool("SCSI", "WiFiMediaHandoffKeyPlain", true, CONFIGFILE, log_settings);
     log_ini_gets("SCSI", "WiFiMediaHandoffHostname", "", tmp, sizeof(tmp), CONFIGFILE, log_settings);
+    log_ini_getbool("SCSI", "WiFiFirmwareUpdate", false, CONFIGFILE, log_settings);
     log_ini_getbool("SCSI", "InitiatorMSC", false, CONFIGFILE, log_settings);
     log_ini_getl("SCSI", "InitiatorMSCInitDelay", 0, CONFIGFILE, log_settings);
     log_ini_getl("SCSI", "InitiatorBusWidth", PLATFORM_MAX_BUS_WIDTH, CONFIGFILE, log_settings, &log_getl_bus_width);
+    log_ini_getl("SCSI", "InitiatorMaxSyncSpeed", 10, CONFIGFILE, log_settings);
     log_ini_getbool("SCSI", "InitiatorUseRead10", false, CONFIGFILE, log_settings);
 
     log_ini_gets("SCSI", "WiFiMACAddress", "", tmp, sizeof(tmp), CONFIGFILE, log_settings);
@@ -1090,16 +1191,22 @@ scsi_device_settings_t* ZuluSCSISettings::initDevice(uint8_t scsiId, S2S_CFG_TYP
             sd_sn = sd_cid.psn();
         }
 
+        // Default: "v<FW_VER_NUM> <SD card serial in hex>", e.g. "v2026.12.03 1A2B3C4D".
+        // LegacySerialNumber = 1: only the SD card serial, e.g. "1A2B3C4D".
+        // AS/400 systems always use the SD card serial only, as they identify
+        // disks by serial number and it must not change with a firmware update.
+        // Both are right aligned below.
+        char sn[sizeof(cfg.serial) + 1];
+        if (m_sys.legacySerialNumber || (m_sys.quirks & S2S_CFG_QUIRKS_AS400))
+        {
+            snprintf(sn, sizeof(sn), "%08" PRIX32, sd_sn);
+        }
+        else
+        {
+            snprintf(sn, sizeof(sn), "v" FW_VER_NUM " %08" PRIX32, sd_sn);
+        }
         memset(cfg.serial, 0, sizeof(cfg.serial));
-        const char *nibble = "0123456789ABCDEF";
-        cfg.serial[0] = nibble[(sd_sn >> 28) & 0xF];
-        cfg.serial[1] = nibble[(sd_sn >> 24) & 0xF];
-        cfg.serial[2] = nibble[(sd_sn >> 20) & 0xF];
-        cfg.serial[3] = nibble[(sd_sn >> 16) & 0xF];
-        cfg.serial[4] = nibble[(sd_sn >> 12) & 0xF];
-        cfg.serial[5] = nibble[(sd_sn >>  8) & 0xF];
-        cfg.serial[6] = nibble[(sd_sn >>  4) & 0xF];
-        cfg.serial[7] = nibble[(sd_sn >>  0) & 0xF];
+        memcpy(cfg.serial, sn, strlen(sn));
     }
 
 
@@ -1231,6 +1338,34 @@ zuluscsi_wifi_security_t ZuluSCSISettings::stringToWifiSecurity(const char *wifi
 
     logmsg("Setting \"", wifi_security_target, "\" does not match any known Wi-Fi security mode, using WPA2");
     return WIFI_SECURITY_WPA2;
+}
+
+zuluscsi_control_board_display_size_t ZuluSCSISettings::stringToControlBoardDisplaySize(const char *display_size_target)
+{
+    for (uint8_t i = 0; i < sizeof(control_board_display_size_strings)/sizeof(control_board_display_size_strings[0]); i++)
+    {
+        if (strequals(display_size_target, control_board_display_size_strings[i]))
+        {
+            return (zuluscsi_control_board_display_size_t)i;
+        }
+    }
+
+    logmsg("Setting \"", display_size_target, "\" does not match any known control board display size, using 128x64");
+    return CONTROL_BOARD_DISPLAY_128X64;
+}
+
+zuluscsi_control_board_interface_t ZuluSCSISettings::stringToControlBoardInterface(const char *interface_target)
+{
+    for (uint8_t i = 0; i < sizeof(control_board_interface_strings)/sizeof(control_board_interface_strings[0]); i++)
+    {
+        if (strequals(interface_target, control_board_interface_strings[i]))
+        {
+            return (zuluscsi_control_board_interface_t)i;
+        }
+    }
+
+    logmsg("Setting \"", interface_target, "\" does not match any known control board interface, using Default");
+    return CONTROL_BOARD_INTERFACE_DEFAULT;
 }
 
 #ifdef PLATFORM_AS400

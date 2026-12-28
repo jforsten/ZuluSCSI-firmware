@@ -476,6 +476,17 @@ static void do_take(handoff_lun_t &lun)
         return;
     }
 
+#ifdef PLATFORM_HAS_SD_WRITE_BUFFERING
+    // The last write of a SCSI command can still be on its way to the card.
+    // Finish it before anyone else reads the image. If it fails, the SCSI
+    // host gets a deferred error, see scsiDiskCheckDeferredErrors().
+    if (!img.usb_hold && !SD.card()->syncDevice())
+    {
+        logmsg("@ERR take id=", id, " reason=io-error");
+        return;
+    }
+#endif
+
     if (to_net)
     {
         if (!img.usb_hold)

@@ -26,7 +26,7 @@
 
 #ifdef PLATFORM_HAS_USB_MEDIA_HANDOFF
 // Bus guard for the USB media handoff, see sd_card_rp2350_handoff.cpp.
-// Needs the patched library in lib/SDIO_RP2350 (1.2.0 has no such hooks).
+// Needs the patched library in lib/SDIO_RP2350 (1.4.0 has no such hooks).
 #define SDIO_SDFAT_ENTER() platform_sd_bus_guard_enter()
 #define SDIO_SDFAT_LEAVE() platform_sd_bus_guard_leave()
 #endif
@@ -45,6 +45,11 @@
 #define SDIO_DMACH_B 5
 #define SDIO_DMAIRQ_IDX 1
 #define SDIO_DMAIRQ DMA_IRQ_1
+
+// Write buffer for the last SD card write of a SCSI write command, see diskDataOut().
+// If the last write is larger, only its final 8 kB complete in the background.
+// The memory is shared with the 1 kB prefetch buffer.
+#define SDIO_SDFAT_WRITE_BUFFER 8192
 
 #define SDIO_DEFAULT_SPEED SDIO_HIGHSPEED_OVERCLOCK
 #define SDIO_MAX_CLOCK_RATE_EXCEED_PERCENT 15
